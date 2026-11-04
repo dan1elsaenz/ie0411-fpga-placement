@@ -3,3 +3,8 @@ out/
 
 # MacOS .DS_Store
 .DS_Store
+
+# CMake build dir and generated placements
+build/
+outputs/
+compile_commands.json
