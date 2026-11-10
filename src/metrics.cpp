@@ -30,6 +30,15 @@ long long net_hpwl(const Netlist &netlist, int net, const std::vector<int> &x,
   return (long long)(xmax - xmin) + (ymax - ymin);
 }
 
+long long sum_nets_hpwl(const Netlist &netlist, const std::vector<int> &nets,
+                        const std::vector<int> &x, const std::vector<int> &y) {
+  long long total = 0;
+  for (size_t i = 0; i < nets.size(); i++)
+    total += net_hpwl(netlist, nets[i], x, y);
+
+  return total;
+}
+
 long long total_hpwl(const Netlist &netlist, const std::vector<int> &x,
                      const std::vector<int> &y) {
   long long total = 0;
