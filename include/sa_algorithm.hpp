@@ -9,6 +9,10 @@
 #ifndef SA_ALGORITHM_HPP
 #define SA_ALGORITHM_HPP
 
+#include "grid.hpp"
+#include "netlist.hpp"
+#include "placement.hpp"
+
 /**
  * @brief Parámetros del simulated annealing.
  *
@@ -36,5 +40,23 @@ struct SAparams {
   int max_attempts = 10;       ///< Intentos para encontrar un destino válido 
                                ///< en la ventana.
 };
+
+/**
+ * @brief Optimiza el placement con simulated annealing para reducir el HPWL.
+ *
+ * Parte del placement recibido y propone movimientos (move a un sitio libre o
+ * swap con otra celda) dentro de una ventana alrededor de cada celda. Acepta
+ * siempre los que bajan el HPWL y los que lo suben con probabilidad
+ * e^(-delta/T), mientras la temperatura T baja desde initial_temp hasta
+ * min_temp. El placement se mantiene legal en todo momento.
+ *
+ * @param placement Placement inicial legal; al terminar contiene el resultado.
+ * @param netlist Netlist.
+ * @param grid Grid de la FPGA.
+ * @param parameters Parámetros del algoritmo.
+ * @return El HPWL total del placement final.
+ */
+long long simulated_annealing(Placement &placement, const Netlist &netlist,
+                              const Grid &grid, const SAparams &parameters);
 
 #endif

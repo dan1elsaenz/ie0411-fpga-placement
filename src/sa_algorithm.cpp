@@ -10,6 +10,7 @@
 
 #include <vector>
 #include <random>
+#include <cmath>
 
 #include "metrics.hpp"
 #include "netlist.hpp"
@@ -167,4 +168,51 @@ static Move propose_move(Placement &placement, const Netlist &netlist,
   m.kind = NO_MOVE;
   m.delta = 0;
   return m;
+}
+
+long long simulated_annealing(Placement &placement, const Netlist &netlist,
+                              const Grid &grid, const SAparams &parameters) {
+  
+  std::mt19937 rng(parameters.seed);
+  std::uniform_real_distribution<double> coin(0.0, 1.0);
+  std::vector<int> movable_cells, nets;
+
+  // movable_cells sera una lista con los ids de las celdas que se pueden mover
+  for (int i = 0; i < netlist.num_cells(); i++) {
+    if (!netlist.cell(i).fixed) {
+      movable_cells.push_back(i);
+    }
+  }
+
+  if (movable_cells.empty())
+    return total_hpwl(netlist, placement.all_x(), placement.all_y());
+
+  //Se asigna el valor inicial de la temperatura, el rango y además se calcula el hpwl inicial
+  double T = parameters.initial_temp;
+  int range = parameters.initial_range;
+  long long current_hpwl = total_hpwl(netlist, placement.all_x(), placement.all_y());
+  
+  while (T > parameters.min_temp) {
+    for (long long b = 0; b < parameters.moves_per_temp; b++) {
+      Move m = propose_move(placement, netlist, grid, movable_cells, range, rng, 
+                            nets, parameters.max_attempts);
+
+      if (m.kind == NO_MOVE) continue;
+
+      // m.delta debe de ser negativo para considerar que se disminute el HPWL, debido a su 
+      // definicion de nuevo - antiguo, si es mayor se acepta con una probabilidad 
+      // de si r es menor a ese exponente. 
+      if (m.delta > 0) {
+        double r = coin(rng); // r es un decimal al azar entre 0 y 1
+        if (r >= std::exp(-m.delta/T)) {
+          // si el numero aleatorio es mayor a ese exponente se rechaza el cambio
+          undo_move(placement, m);
+          continue;
+        }
+      }
+      current_hpwl += m.delta;
+    }
+    T = T*parameters.cooling_rate;
+  }
+  return current_hpwl;
 }

@@ -19,6 +19,7 @@
 #include "io.hpp"
 #include "metrics.hpp"
 #include "placement.hpp"
+#include "sa_algorithm.hpp"
 
 int main(int argc, char **argv) {
   if (argc != 5) {
@@ -41,6 +42,13 @@ int main(int argc, char **argv) {
            total_hpwl(netlist, placement.all_x(), placement.all_y()));
 
     // Algoritmo
+    SAparams parameters;
+    long long hpwl_sa = simulated_annealing(placement, netlist, grid, parameters);
+    long long hpwl_calc = total_hpwl(netlist, placement.all_x(), placement.all_y());
+    printf("Placement final: HPWL = %lld\n", hpwl_calc);
+    if (hpwl_sa != hpwl_calc)
+    fprintf(stderr, "aviso: el HPWL del SA (%lld) no coincide con el recalculado (%lld)\n",
+            hpwl_sa, hpwl_calc);
 
     // Escritura
     write_pl(argv[4], netlist, placement.all_x(), placement.all_y());
