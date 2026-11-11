@@ -20,16 +20,34 @@
 struct AnnealOptions {
   unsigned seed;      ///< Semilla del generador aleatorio.
   double inner_num;   ///< Movimientos por temperatura = inner_num * N^(4/3),
-                      ///< con N = celdas movibles (VPR usa 10).
-  int max_degree;     ///< Se ignoran las nets con más celdas; 0 = ninguna.
-  double max_seconds; ///< Tiempo máximo de CPU en segundos; 0 = sin límite.
+                      ///< con N = celdas movibles (VPR usa 10). 0 = automático:
+                      ///< default_inner_num(N).
+  int max_degree;     ///< Las nets con más celdas que esto se ignoran durante
+                      ///< el annealing (cuestan 0); 0 = ninguna. Las nets
+                      ///< gigantes dominan el tiempo de cada movimiento.
+  double max_seconds; ///< Tiempo máximo de CPU en segundos. 0 = sin límite;
+                      ///< negativo = automático (80 % del límite estimado).
   bool verbose;       ///< true para imprimir una línea por temperatura.
 
-  /** @brief Valores por defecto: semilla 1, inner_num 10, sin límites. */
+  /** @brief Valores por defecto: semilla 1, inner_num y tiempo automáticos,
+   * max_degree 500. */
   AnnealOptions()
-      : seed(1), inner_num(10.0), max_degree(0), max_seconds(0.0),
+      : seed(1), inner_num(0.0), max_degree(500), max_seconds(-1.0),
         verbose(false) {}
 };
+
+/**
+ * @brief inner_num recomendado según el tamaño del problema.
+ *
+ * Apunta a usar cerca del 30 % del runtime máximo del enunciado, estimando
+ * ese máximo y el tiempo de una corrida a partir del número de celdas. Es una
+ * fórmula fija (no mide el equipo), así que con la misma semilla da siempre el
+ * mismo resultado. Ver los ajustes en annealer.cpp.
+ *
+ * @param movable_cells Cantidad de celdas movibles.
+ * @return Un valor entre 1 y 100.
+ */
+double default_inner_num(int movable_cells);
 
 /**
  * @brief Mejora el placement con simulated annealing.

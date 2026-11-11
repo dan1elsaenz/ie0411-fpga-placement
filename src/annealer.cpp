@@ -19,6 +19,26 @@
 
 namespace {
 
+/**
+ * Runtime máximo estimado (s) según las celdas movibles n. Ajuste de potencia
+ * a la tabla del enunciado (FPGA01 360 s, FPGA02 900 s, FPGA03 2 h 30 min);
+ * nunca menos de 5 min (FPGA00).
+ */
+double runtime_limit_estimate(double n) {
+  double limit = 360.0 * pow(n / 9479.0, 2.07);
+  return limit < 300.0 ? 300.0 : limit;
+}
+
+/**
+ * Tiempo estimado (s) de una corrida con inner_num = 1. Ajuste de potencia a
+ * mediciones propias (FPGA01 a FPGA04, 5 procesos a la vez en un equipo de 8
+ * núcleos).
+ */
+double seconds_per_inner(double n) {
+  double t = 16.4 * pow(n / 9479.0, 1.9);
+  return t < 1e-3 ? 1e-3 : t;
+}
+
 /** @brief Generador pseudoaleatorio xorshift64*; igual en todas las plataformas. */
 class Rng {
 public:
@@ -59,6 +79,13 @@ public:
     for (int c = 0; c < netlist.num_cells(); c++)
       if (!netlist.cell(c).fixed)
         movable_.push_back(c);
+
+    double n = (double)movable_.size();
+    inner_ = options.inner_num > 0.0 ? options.inner_num
+                                     : default_inner_num((int)movable_.size());
+    time_limit_ = options.max_seconds >= 0.0
+                      ? options.max_seconds
+                      : 0.8 * runtime_limit_estimate(n);
   }
 
   void run();
@@ -77,13 +104,15 @@ private:
   Rng rng_;
   std::vector<int> movable_; ///< Ids de las celdas no fijas.
   clock_t start_;            ///< Instante de inicio.
-  bool timed_out_;           ///< true si se agotó max_seconds.
+  bool timed_out_;           ///< true si se agotó el tiempo máximo.
+  double inner_;             ///< inner_num que se usa en esta corrida.
+  double time_limit_;        ///< Tiempo máximo de CPU en s; 0 = sin límite.
 };
 
 bool Annealer::out_of_time() {
-  if (opt_.max_seconds <= 0.0)
+  if (time_limit_ <= 0.0)
     return false;
-  if ((double)(clock() - start_) / CLOCKS_PER_SEC > opt_.max_seconds)
+  if ((double)(clock() - start_) / CLOCKS_PER_SEC > time_limit_)
     timed_out_ = true;
   return timed_out_;
 }
@@ -165,7 +194,7 @@ void Annealer::run() {
     return;
 
   double n = (double)movable_.size();
-  long long moves = (long long)(opt_.inner_num * pow(n, 4.0 / 3.0));
+  long long moves = (long long)(inner_ * pow(n, 4.0 / 3.0));
   if (moves < 1)
     moves = 1;
 
@@ -174,8 +203,9 @@ void Annealer::run() {
 
   double temp = 20.0 * estimate_sigma();
   if (opt_.verbose)
-    printf("T0 = %.2f, movimientos por temperatura = %lld, nets ignoradas = %d\n",
-           temp, moves, hpwl_.num_ignored());
+    printf("inner_num = %.2f, tiempo máximo = %.0f s, T0 = %.2f, movimientos por "
+           "temperatura = %lld, nets ignoradas = %d\n",
+           inner_, time_limit_, temp, moves, hpwl_.num_ignored());
 
   while (temp > 0.0 && !timed_out_) {
     Stats s = run_temperature(temp, (int)(range + 0.5), moves);
@@ -211,6 +241,12 @@ void Annealer::run() {
 }
 
 } // namespace
+
+double default_inner_num(int movable_cells) {
+  double n = (double)movable_cells;
+  double v = 0.3 * runtime_limit_estimate(n) / seconds_per_inner(n);
+  return std::min(std::max(v, 1.0), 100.0);
+}
 
 void anneal(const Netlist &netlist, const Grid &grid, Placement &placement,
             const AnnealOptions &options) {

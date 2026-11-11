@@ -7,7 +7,10 @@
  * @details Compilación: cmake -S . -B build && cmake --build build
  *
  * Uso: ./build/fpga_place <sitemap> <nets> <pl_inicial> <pl_salida>
- *                         [semilla] [inner_num] [segundos]
+ *                         [semilla] [inner_num] [segundos] [max_degree]
+ *
+ * inner_num = 0 y segundos < 0 (valores por defecto) calculan el esfuerzo y el
+ * tiempo máximo a partir del tamaño del problema.
  *
  * @author Daniel Sáenz
  * @author Brandon Jiménez
@@ -25,10 +28,10 @@
 #include "placement.hpp"
 
 int main(int argc, char **argv) {
-  if (argc < 5 || argc > 8) {
+  if (argc < 5 || argc > 9) {
     fprintf(stderr,
             "Uso: %s <sitemap> <nets> <pl_inicial> <pl_salida> [semilla] "
-            "[inner_num] [segundos]\n",
+            "[inner_num] [segundos] [max_degree]\n",
             argv[0]);
     return 2;
   }
@@ -41,6 +44,8 @@ int main(int argc, char **argv) {
     options.inner_num = atof(argv[6]);
   if (argc > 7)
     options.max_seconds = atof(argv[7]);
+  if (argc > 8)
+    options.max_degree = atoi(argv[8]);
 
   try {
     // Lectura
