@@ -57,6 +57,14 @@ long long Hpwl::net_cost(int n, int a, int ax, int ay, int b, int bx,
   return (long long)(xmax - xmin) + (ymax - ymin);
 }
 
+long long Hpwl::ignored_total() const {
+  long long total = 0;
+  for (int n = 0; n < netlist_->num_nets(); n++)
+    if (ignored_net_[n])
+      total += net_cost(n, -1, 0, 0, -1, 0, 0);
+  return total;
+}
+
 long long Hpwl::delta_move(int c, int x, int y) {
   long long delta = 0;
   const std::vector<int> &nets = netlist_->cell_nets(c);

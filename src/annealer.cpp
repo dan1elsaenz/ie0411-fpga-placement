@@ -201,6 +201,7 @@ void Annealer::run() {
   double max_range = (double)std::max(grid_.width(), grid_.height());
   double range = max_range;
 
+  long long ignored_start = hpwl_.ignored_total();
   double temp = 20.0 * estimate_sigma();
   if (opt_.verbose)
     printf("inner_num = %.2f, tiempo máximo = %.0f s, T0 = %.2f, movimientos por "
@@ -236,8 +237,19 @@ void Annealer::run() {
 
   // Pasada final a temperatura 0: solo movimientos que no empeoran
   run_temperature(0.0, (int)(range + 0.5), moves);
-  if (opt_.verbose)
+  if (opt_.verbose) {
     printf("Final: costo = %lld\n", hpwl_.total());
+    if (hpwl_.num_ignored() > 0) {
+      long long ignored_end = hpwl_.ignored_total();
+      printf("HPWL de las %d nets ignoradas: inicio = %lld, final = %lld "
+             "(%+.2f %%); total real final = %lld\n",
+             hpwl_.num_ignored(), ignored_start, ignored_end,
+             ignored_start > 0
+                 ? 100.0 * (double)(ignored_end - ignored_start) / ignored_start
+                 : 0.0,
+             hpwl_.total() + ignored_end);
+    }
+  }
 }
 
 } // namespace

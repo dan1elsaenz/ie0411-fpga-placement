@@ -17,15 +17,11 @@
  * @brief Mantiene el HPWL total y calcula cuánto cambia al mover celdas.
  *
  * Mover una celda solo afecta a sus nets, así que el cambio se calcula
- * recorriendo solo esas nets en vez de todo el diseño. Guarda el HPWL de cada
- * net para no recalcular las viejas.
+ * recorriendo solo esas nets en vez de todo el diseño.
+ * Guarda el HPWL de cada net para no recalcular las viejas.
  *
- * Las coordenadas se leen de los vectores recibidos en el constructor (por
- * ejemplo, Placement::all_x() y Placement::all_y()), que deben seguir vivos y
- * actualizarse fuera de esta clase. Uso típico:
- *
- *   long long delta = hpwl.delta_move(c, nx, ny);
- *   if (aceptar(delta)) { placement.move(c, nx, ny); hpwl.update(c); }
+ * Las coordenadas se leen de los vectores recibidos en el constructor,
+ * que deben seguir vivos y actualizarse fuera de esta clase.
  */
 class Hpwl {
 public:
@@ -34,8 +30,7 @@ public:
    * @param netlist Netlist.
    * @param x Coordenada x de cada celda, por id.
    * @param y Coordenada y de cada celda, por id.
-   * @param max_degree Las nets con más celdas que esto se ignoran (cuestan 0).
-   * 0 significa que no se ignora ninguna.
+   * @param max_degree Las nets con más celdas que este valor se ignoran.
    */
   Hpwl(const Netlist &netlist, const std::vector<int> &x,
        const std::vector<int> &y, int max_degree = 0);
@@ -51,6 +46,13 @@ public:
    * @return Cantidad de nets ignoradas.
    */
   int num_ignored() const { return ignored_; }
+
+  /**
+   * @brief HPWL actual de las nets ignoradas por max_degree.
+   * @return Suma del HPWL de las nets ignoradas con las coordenadas actuales.
+   * @note Recorre todas esas nets (no es incremental); úsese solo para medir.
+   */
+  long long ignored_total() const;
 
   /**
    * @brief Cambio del HPWL total si la celda c se mueve a (x, y).
