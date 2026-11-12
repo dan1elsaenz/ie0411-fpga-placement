@@ -15,17 +15,17 @@
 static void default_effort(int movable_cells, double &inner_num,
                            double &max_seconds) {
   if (movable_cells < 1000) {
-    inner_num = 100.0;
-    max_seconds = 240.0;
+    inner_num = 430.0;
+    max_seconds = 270.0;
   } else if (movable_cells < 12000) {
-    inner_num = 6.6;
-    max_seconds = 288.0;
+    inner_num = 10.0;
+    max_seconds = 324.0;
   } else if (movable_cells < 30000) {
-    inner_num = 7.0;
-    max_seconds = 709.0;
+    inner_num = 9.0;
+    max_seconds = 810.0;
   } else {
-    inner_num = 8.6;
-    max_seconds = 7400.0;
+    inner_num = 12.0;
+    max_seconds = 10800.0;
   }
 }
 
