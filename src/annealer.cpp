@@ -29,6 +29,11 @@ static void default_effort(int movable_cells, double &inner_num,
   }
 }
 
+// Probabilidad de proponer un destino cerca de las celdas conectadas y grado
+// máximo de las nets que se consideran para ello
+static const double kDirectedProb = 0.6;
+static const int kDirectedMaxDegree = 100;
+
 // Entero entre [0, n)
 static int rand_below(std::mt19937 &rng, int n) {
   return (int)(rng() % (unsigned)n);
@@ -64,11 +69,53 @@ bool Annealer::out_of_time() {
   return timed_out_;
 }
 
+// Destino cerca de las celdas conectadas: un punto al azar dentro de la caja
+// que encierra a las demás celdas de una net de c, recortado a la ventana
+bool Annealer::directed_target(int c, int range, int &nx, int &ny) {
+  const std::vector<int> &nets = netlist_.cell_nets(c);
+  if (nets.empty())
+    return false;
+
+  const std::vector<int> &cells =
+      netlist_.net_cells(nets[rand_below(rng_, (int)nets.size())]);
+  if (cells.size() < 2 || (int)cells.size() > kDirectedMaxDegree)
+    return false;
+
+  int xmin = pl_.x(cells[0]), xmax = xmin, ymin = pl_.y(cells[0]), ymax = ymin;
+  bool any = false;
+  for (size_t i = 0; i < cells.size(); i++) {
+    int d = cells[i];
+    if (d == c)
+      continue;
+    xmin = any ? std::min(xmin, pl_.x(d)) : pl_.x(d);
+    xmax = any ? std::max(xmax, pl_.x(d)) : pl_.x(d);
+    ymin = any ? std::min(ymin, pl_.y(d)) : pl_.y(d);
+    ymax = any ? std::max(ymax, pl_.y(d)) : pl_.y(d);
+    any = true;
+  }
+  if (!any)
+    return false;
+
+  nx = xmin + rand_below(rng_, xmax - xmin + 1);
+  ny = ymin + rand_below(rng_, ymax - ymin + 1);
+  nx = std::min(std::max(nx, pl_.x(c) - range), pl_.x(c) + range);
+  ny = std::min(std::max(ny, pl_.y(c) - range), pl_.y(c) + range);
+  return true;
+}
+
 int Annealer::propose(double temp, int range) {
   // Celda al azar y destino al azar dentro de la ventana de radio range
   int c = movable_[rand_below(rng_, (int)movable_.size())];
   int nx = pl_.x(c) + rand_below(rng_, 2 * range + 1) - range;
   int ny = pl_.y(c) + rand_below(rng_, 2 * range + 1) - range;
+
+  // Con probabilidad kDirectedProb el destino se acerca a las celdas
+  // conectadas (no al estimar sigma, donde temp < 0)
+  if (temp >= 0.0 && rand_uniform(rng_) < kDirectedProb)
+    directed_target(c, range, nx, ny);
+
+  if (nx == pl_.x(c) && ny == pl_.y(c))
+    return -1;
   if (!grid_.in_bounds(nx, ny))
     return -1;
 
@@ -81,8 +128,7 @@ int Annealer::propose(double temp, int range) {
   long long delta =
       swap ? hpwl_.delta_swap(c, other) : hpwl_.delta_move(c, nx, ny);
 
-  // Metropolis: lo que mejora se acepta, lo que empeora con probabilidad
-  // exp(-delta / temp)
+  // Lo que mejora se acepta, lo que empeora con probabilidad exp(-delta / temp)
   bool accept = (temp < 0.0) || (delta <= 0) ||
                 (temp > 0.0 && rand_uniform(rng_) < exp(-(double)delta / temp));
   if (!accept)

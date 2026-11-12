@@ -70,6 +70,16 @@ private:
   int propose(double temp, int range);
 
   /**
+   * @brief Elige un destino cerca de las celdas conectadas a c.
+   * @param c Celda a mover.
+   * @param range Radio de la ventana de movimientos.
+   * @param[out] nx Columna del destino.
+   * @param[out] ny Fila del destino.
+   * @return false si no se pudo (c sin nets útiles); nx y ny no cambian.
+   */
+  bool directed_target(int c, int range, int &nx, int &ny);
+
+  /**
    * @brief Hace varias propuestas a una misma temperatura.
    * @param temp Temperatura.
    * @param range Radio de la ventana de movimientos.
