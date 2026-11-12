@@ -25,7 +25,7 @@ static void default_effort(int movable_cells, double &inner_num,
     max_seconds = 810.0;
   } else {
     inner_num = 12.0;
-    max_seconds = 10800.0;
+    max_seconds = 8100.0;
   }
 }
 
