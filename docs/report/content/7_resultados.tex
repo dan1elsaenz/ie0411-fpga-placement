@@ -1,0 +1,92 @@
+% =============================================================================
+% 7_resultados.tex
+% =============================================================================
+
+\section{Resultados obtenidos}
+\label{sec:resultados}
+
+Todos los benchmarks se ejecutaron con cinco semillas (de $1$ a $5$) y los parámetros por defecto de la Tabla \ref{tab:esfuerzo}, con el destino dirigido de la Sección \ref{sec:estrategia}.
+Las pruebas de FPGA00 a FPGA02 se hicieron con las cinco corridas al mismo tiempo, por lo que los tiempos de CPU son los de corridas simultáneas, que pueden ser algo mayores que los de una corrida sola.
+
+\subsection{Estadísticas por benchmark}
+
+La Tabla \ref{tab:resultados} resume el HPWL y el tiempo de CPU de las corridas de cada benchmark, donde la variación es la desviación estándar muestral y entre paréntesis se da como porcentaje del promedio.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lcccc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Benchmark & Mejor HPWL & HPWL promedio & Variación & Tiempo promedio (s) \\
+        \midrule
+        FPGA00 & $10188$  & $10356$  & $177$ ($1.71\%$)    & $119$ \\
+        FPGA01 & $338962$ & $346119$ & $6927$ ($2.00\%$)   & $223$ \\
+        FPGA02 & $700110$ & $713019$ & $14119$ ($1.98\%$)  & $551$ \\
+        FPGA03 & $3030151$ & $3090477$ & $54336$ ($1.76\%$) & $3996$ \\
+        FPGA04 & $5289866$ & $5323201$ & $25514$ ($0.48\%$) & $5328$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{HPWL y tiempo de CPU. Cinco semillas por benchmark.}
+    \label{tab:resultados}
+\end{table}
+
+La variación entre semillas es cercana al $2\%$ en FPGA00 a FPGA03, y la diferencia entre la mejor y la peor corrida es de entre $4\%$ y $5\%$ en FPGA00 a FPGA03 y de $1\%$ en FPGA04.
+La Tabla \ref{tab:semillas} muestra el resultado de cada semilla.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {cccccc},
+        row{2-Z} = {rowsep=2pt},
+        cell{6}{2} = {bg=green!30}, cell{5}{3} = {bg=green!30}, cell{3}{4} = {bg=green!30},
+        cell{5}{2} = {bg=red!30}, cell{2}{3} = {bg=red!30}, cell{4}{4} = {bg=red!30},
+        cell{6}{5} = {bg=green!30}, cell{3}{6} = {bg=green!30},
+        cell{4}{5} = {bg=red!30}, cell{2}{6} = {bg=red!30},
+    }
+        \toprule
+        Semilla & FPGA00 & FPGA01 & FPGA02 & FPGA03 & FPGA04 \\
+        \midrule
+        $1$ & $10260$ & $355747$ & $723338$ & $3036117$ & $5346511$ \\
+        $2$ & $10456$ & $341316$ & $700110$ & $3124411$ & $5289866$ \\
+        $3$ & $10260$ & $343952$ & $732402$ & $3150893$ & $5301847$ \\
+        $4$ & $10617$ & $338962$ & $702680$ & $3110814$ & $5338218$ \\
+        $5$ & $10188$ & $350616$ & $706566$ & $3030151$ & $5339562$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{HPWL obtenido con cada semilla.}
+    \label{tab:semillas}
+\end{table}
+
+\subsection{Comparación con las metas}
+
+La Tabla \ref{tab:metas} compara los resultados con el HPWL a vencer y con el tiempo máximo de cada benchmark.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        width = \linewidth,
+        colspec = {lX[c]X[c]X[c]X[c]X[c]X[c]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Benchmark & HPWL a vencer & Mejor HPWL & Mejor / meta & Tiempo máx. (s) & Tiempo prom. (s) & Tiempo / máx. \\
+        \midrule
+        FPGA00 & $52880$    & $10188$  & $19.3\%$ & $300$   & $119$ & $40\%$ \\
+        FPGA01 & $1453168$  & $338962$ & $23.3\%$ & $360$   & $223$ & $62\%$ \\
+        FPGA02 & $2716304$  & $700110$ & $25.8\%$ & $900$   & $551$ & $61\%$ \\
+        FPGA03 & $11528160$ & $3030151$ & $26.3\%$ & $9000$  & $3996$ & $44\%$ \\
+        FPGA04 & $21846668$ & $5289866$ & $24.2\%$ & $14400$ & $5328$ & $37\%$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Comparación con las metas de HPWL y los tiempos máximos.}
+    \label{tab:metas}
+\end{table}
+
+En FPGA00 a FPGA02 el mejor HPWL queda entre el $19\%$ y el $26\%$ del HPWL a vencer, y el HPWL promedio no pasa del $27\%$.
+Es decir, la meta se supera ampliamente incluso con la peor semilla.
+En cuanto al tiempo, el promedio de estos tres benchmarks es de entre el $40\%$ y el $62\%$ del tiempo máximo.
+En FPGA03 y FPGA04 el mejor HPWL queda en el $26.3\%$ y el $24.2\%$ de la meta, y la peor semilla en el $27.3\%$ y el $24.5\%$, de modo que también se supera ampliamente la meta con todas las semillas ejecutadas.
+El tiempo promedio es del $44\%$ y el $37\%$ del máximo, respectivamente.
+Las corridas de FPGA03 y FPGA04 no se hicieron todas en las mismas condiciones de carga de la computadora, por lo que sus tiempos de CPU (de $3713$ s a $4534$ s en FPGA03 y de $4286$ s a $6660$ s en FPGA04) tienen una dispersión que no se debe al algoritmo.

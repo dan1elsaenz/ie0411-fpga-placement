@@ -1,0 +1,187 @@
+% =============================================================================
+% 5_estrategia_hpwl.tex
+% =============================================================================
+
+\section{Estrategia para reducir HPWL}
+\label{sec:estrategia}
+
+La reducción del HPWL se hace con el \textit{simulated annealing} descrito en la Sección \ref{sec:algoritmo}, que sigue el esquema adaptativo de VPR \cite{betz1997vpr}.
+Esta sección detalla la función de costo, cómo se proponen y se aceptan los movimientos y cómo se enfría el sistema.
+
+La Figura \ref{fig:ciclo} resume lo que ocurre en cada temperatura, y las subsecciones siguientes detallan cada paso.
+
+\begin{figure}[htb]
+    \centering
+    \begin{tikzpicture}[
+        font=\small,
+        nucleo/.style={draw=grafito, fill=grafito, text=white, text width=2.85cm, align=center,
+                       minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+        otro/.style={draw=grafito, fill=plata!40, text=black, text width=2.85cm, align=center,
+                     minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+        decision/.style={otro, diamond, aspect=2.4, inner sep=0pt, text width=2.0cm,
+                         minimum width=3.1cm, minimum height=1.3cm},
+        flecha/.style={->, thick, grafito},
+    ]
+        % Columna izquierda: propuestas de una temperatura
+        \node[otro] (inicio) at (0, 0) {Inicio de una\\temperatura $T$};
+        \node[decision, text width=2.4cm, minimum width=3.4cm] (cuenta) at (0, -1.8) {$M$ propuestas};
+        \node[nucleo] (propone) at (0, -3.7) {Escoger celda\\y destino};
+        \node[decision] (valida) at (0, -5.5) {Propuesta\\válida};
+        \node[nucleo] (delta) at (0, -7.3) {Calcular $\Delta$\\del HPWL};
+        \node[decision] (acepta) at (0, -9.1) {Aceptar\\movimiento};
+        \node[nucleo] (aplica) at (0, -10.9) {Aplicar y\\actualizar HPWL};
+
+        % Columna derecha: actualización al terminar la temperatura
+        \node[nucleo] (tasa) at (6.5, -1.8) {Calcular tasa de\\aceptación $r$};
+        \node[nucleo] (act) at (6.5, -3.6) {Actualizar\\$T$ y $R$};
+        \node[decision] (parada) at (6.5, -5.4) {Parada\\alcanzada};
+        \node[nucleo] (final) at (6.5, -7.2) {Pasada final\\a $T = 0$};
+
+        \draw[flecha] (inicio) -- (cuenta);
+        \draw[flecha] (cuenta) -- node[right] {No} (propone);
+        \draw[flecha] (cuenta) -- node[above] {Sí} (tasa);
+        \draw[flecha] (propone) -- (valida);
+        \draw[flecha] (valida) -- node[right] {Sí} (delta);
+        \draw[flecha] (delta) -- (acepta);
+        \draw[flecha] (acepta) -- node[right] {Sí} (aplica);
+        \draw[flecha] (valida.west) -- node[above, pos=0.3] {No} (-2.6, -5.5) |- (cuenta.west);
+        \draw[flecha] (acepta.west) -- node[above, pos=0.3] {No} (-2.6, -9.1) |- (cuenta.west);
+        \draw[flecha] (aplica.west) -- (-2.6, -10.9) |- (cuenta.west);
+        \draw[flecha] (tasa) -- (act);
+        \draw[flecha] (act) -- (parada);
+        \draw[flecha] (parada) -- node[right] {Sí} (final);
+        \draw[flecha] (parada.east) -- node[above, pos=0.3] {No} ++(1.3, 0) |- (inicio.east);
+    \end{tikzpicture}
+    \caption{Ciclo de enfriamiento: pasos que se repiten en cada temperatura.}
+    \label{fig:ciclo}
+\end{figure}
+
+\subsection{Función de costo}
+
+El costo que minimiza el \textit{simulated annealing} es el HPWL total de \eqref{eq:hpwl_total}, tomando solo las nets que no se ignoran (ver Sección \ref{sec:max_degree}).
+Es el mismo modelo de \textit{bounding box} al que se reduce la función de costo de VPR, aunque sin el factor $q(n)$ \cite{betz1997vpr}.
+No se agregan términos de penalización porque el placement es legal en todo momento.
+Tampoco se usan pesos por net ni estimaciones de \textit{timing}, puesto que el objetivo del proyecto es únicamente el HPWL.
+
+\subsection{Generación de movimientos}
+
+En cada paso se propone un movimiento de la siguiente forma:
+
+\begin{enumerate}
+    \item Se escoge al azar, con probabilidad uniforme, una celda móvil $c$ ubicada en $(x_c, y_c)$.
+    \item Se escoge un destino $(x', y')$ de una de dos formas, que se describen más adelante: con probabilidad $p = 0.6$ un destino dirigido hacia las celdas conectadas y, en los demás casos, un destino uniforme dentro de la ventana.
+    \item Si el destino está fuera del grid, la propuesta se descarta.
+    \item Si el destino está libre, el movimiento es un \textit{move} y solo es válido si el sitio es del mismo tipo que $c$.
+    \item Si el destino está ocupado por otra celda, el movimiento es un \textit{swap} y solo es válido si la otra celda es móvil y del mismo tipo.
+\end{enumerate}
+
+El destino uniforme se escoge dentro de una ventana cuadrada de radio $R$ centrada en la celda:
+\begin{equation}
+    x' = x_c + U[-R, R], \qquad y' = y_c + U[-R, R].
+    \label{eq:destino}
+\end{equation}
+
+El destino dirigido aprovecha las conexiones.
+Se escoge al azar una de las nets de $c$ y se calcula el \textit{bounding box} de las demás celdas de esa net, con esquinas $(x_{\min}, y_{\min})$ y $(x_{\max}, y_{\max})$.
+Luego se escoge un punto al azar dentro de esa caja y se recorta a la ventana de radio $R$.
+Se decidió arbitrariamente que si la net tiene menos de dos celdas o más de $100$, no se usa el destino dirigido y se toma el uniforme.
+
+La idea es que, si $c$ está dentro de la caja de las demás celdas de una net, el HPWL de esa net no depende de dónde esté $c$ dentro de la caja.
+Por eso proponer destinos dentro de esa caja acerca a $c$ a las celdas con las que se conecta, lo cual no ocurre con un destino uniforme, que en un chip grande casi siempre cae lejos de ellas.
+El destino uniforme se conserva con probabilidad $1 - p$ para que se sigan explorando posiciones que el último criterio no sugiere.
+
+Los destinos dirigidos se validan igual que los uniformes, con los pasos 3 a 5.
+Las propuestas inválidas se descartan sin calcular el costo y no cuentan para la tasa de aceptación.
+Con este planteamiento, \textit{move} o \textit{swap} lo decide el estado del sitio destino.
+Como la arquitectura tiene $67200$ sitios \texttt{CLB} y el benchmark más grande usa $45403$, siempre hay sitios \texttt{CLB} libres y una gran parte de los movimientos de estas celdas son \textit{moves}.
+En cambio, los sitios \texttt{RAM} y \texttt{DSP} están en pocas columnas ($18$ de \texttt{RAM} y $4$ de \texttt{DSP}), por lo que cuando la ventana es pequeña muchas propuestas para estas celdas caen en sitios de otro tipo y se descartan.
+
+\subsection{Regla de aceptación}
+
+Para cada propuesta válida se calcula el cambio $\Delta$ del HPWL con el cálculo incremental de la Sección \ref{sec:estructuras}.
+Una propuesta que no empeora el HPWL ($\Delta \leq 0$) se acepta siempre.
+Una propuesta que lo empeora se acepta con probabilidad $e^{-\Delta/T}$, donde $T$ es la temperatura \cite{kirkpatrick1983}.
+Esto corresponde al concepto planteado en \textit{simulated annealing}.
+Esta probabilidad baja conforme aumenta el empeoramiento o disminuye la temperatura.
+
+A partir de esto, permite salir de mínimos locales a temperaturas altas, cuando casi todo se acepta.
+A temperaturas bajas, solo se aceptan cambios que mejoran el costo.
+
+\subsection{Temperatura inicial}
+
+La temperatura inicial se calcula como en VPR \cite{betz1997vpr}.
+Primero se aplican $N$ movimientos que se aceptan sin importar su costo, con la ventana del tamaño de todo el grid, donde $N$ es la cantidad de celdas móviles; en estos movimientos solo se usa el destino uniforme.
+Después de cada uno, se registra el costo y con esos valores se calcula su desviación estándar $\sigma$.
+La temperatura inicial es entonces:
+\begin{equation}
+    T_0 = 20\,\sigma.
+    \label{eq:t0}
+\end{equation}
+
+Con este valor la tasa de aceptación al inicio queda cerca de $1$, de modo que se empieza desde un estado prácticamente desordenado.
+Además, $T_0$ se adapta al problema sin tener que ajustarlo a mano para cada benchmark, porque $\sigma$ crece con el tamaño del diseño.
+
+\subsection{Calendario de enfriamiento}
+
+A cada temperatura se hacen $M$ propuestas, como indica \eqref{eq:moves}, donde $N$ es la cantidad de celdas móviles:
+\begin{equation}
+    M = \texttt{inner\_num} \cdot N^{4/3},
+    \label{eq:moves}
+\end{equation}
+acá \texttt{inner\_num} es un multiplicador que controla el esfuerzo.
+VPR usa $\texttt{inner\_num} = 10$ por defecto y permite cambiarlo para intercambiar tiempo por calidad; según sus autores, usar diez veces menos movimientos acelera el placement diez veces y empeora el resultado en cerca de un $10\%$ \cite{betz1997vpr}.
+Los valores que usa este programa se presentan en la Sección \ref{sec:esfuerzo}.
+
+Después de cada temperatura se calcula la tasa de aceptación $r$, que es la cantidad de movimientos aceptados entre las propuestas válidas.
+La temperatura se actualiza como $T \leftarrow \alpha(r)\,T$, donde el factor depende de $r$ según la Tabla \ref{tab:alfa}.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {cc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Tasa de aceptación $r$ & Factor $\alpha$ \\
+        \midrule
+        $r > 0.96$ & $0.5$ \\
+        $0.8 < r \leq 0.96$ & $0.9$ \\
+        $0.15 < r \leq 0.8$ & $0.95$ \\
+        $r \leq 0.15$ & $0.8$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Factor de enfriamiento según la tasa de aceptación, tomado de VPR \cite{betz1997vpr}.}
+    \label{tab:alfa}
+\end{table}
+
+La idea es pasar rápido por las zonas donde el algoritmo casi no mejora el costo.
+A temperatura muy alta casi todo se acepta y el placement solo cambia al azar, y a temperatura muy baja casi nada se acepta \cite{betz1997vpr}.
+Por eso se enfría más lento cuando la tasa de aceptación es intermedia, que es cuando el placement cambia más, y con $\alpha = 0.5$ las primeras temperaturas se recorren en pocos pasos.
+
+\subsection{Rango de movimientos}
+
+El radio $R$ de la ventana también se ajusta en cada temperatura, según:
+\begin{equation}
+    R \leftarrow R \cdot (1 - 0.44 + r), \qquad 1 \leq R \leq \max(W, H).
+    \label{eq:rlim}
+\end{equation}
+
+Se empieza con $R = \max(W, H)$; es decir, con cualquier sitio del chip como posible destino.
+Mientras la tasa de aceptación es mayor que $0.44$ la ventana se mantiene en su máximo y cuando baja de ese valor la ventana se reduce.
+Esto busca mantener la tasa de aceptación cerca de $0.44$, que es el valor que VPR toma de trabajos previos sobre calendarios de \textit{annealing} \cite{betz1997vpr}.
+Una ventana pequeña sube la tasa de aceptación, porque los intercambios entre celdas cercanas cambian poco el costo.
+A temperatura baja, los movimientos lejanos casi siempre empeoran mucho el costo y se rechazan, por lo que reducir la ventana evita gastar evaluaciones en ellos.
+Al final de la corrida, la ventana tiende a $R = 1$ y los movimientos son solo hacia sitios vecinos.
+
+\subsection{Criterio de parada y pasada final}
+
+El ciclo se detiene cuando la temperatura baja de una fracción del costo promedio por net, que propone VPR \cite{betz1997vpr}, según \eqref{eq:stop}, donde $|N|$ es la cantidad de nets y el costo es el que se optimiza:
+\begin{equation}
+    T < 0.005 \cdot \frac{\text{costo}}{|N|}.
+    \label{eq:stop}
+\end{equation}
+
+Esto se resume en que mover una celda siempre afecta al menos una net y a esa temperatura es poco probable aceptar un movimiento que empeore el costo, por lo que seguir enfriando ya casi no cambia el resultado.
+
+Después se hace una pasada a $T = 0$ con la misma cantidad de movimientos por temperatura, en la que solo se aceptan movimientos con $\Delta \leq 0$.
+Esta pasada no forma parte de VPR, pero se implementó como medida para refinar un poco cuando termina de acomodar las celdas en su vecindario.

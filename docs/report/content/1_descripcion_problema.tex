@@ -1,0 +1,110 @@
+% =============================================================================
+% 1_descripcion_problema.tex
+% =============================================================================
+
+\section{Descripción del problema}
+
+El \textit{placement} es una de las etapas fundamentales del flujo de diseño físico y consiste en determinar la posición física de cada una de las celdas que conforman el diseño.
+En una FPGA, esta etapa tiene una restricción adicional porque contiene distintos tipos de recursos físicos y cada celda solo puede ocupar un sitio compatible con su tipo.
+
+Además de encontrar posiciones legales, un buen placement debe procurar que las celdas conectadas entre sí queden cercanas.
+Esto reduce la longitud de las conexiones requeridas y sirve para mejorar el retardo y la facilidad del \textit{routing}.
+En este proyecto, el costo se estima mediante el \textit{Half-Perimeter Wirelength} (HPWL).
+El objetivo es obtener un placement legal para todas las celdas que minimice el HPWL total, dentro de un tiempo de ejecución máximo definido.
+
+\subsection{Arquitectura y celdas}
+
+La FPGA se modela como un grid de $W \times H$ sitios con coordenadas enteras $(x, y)$.
+Según el enunciado, cada sitio tiene un tipo de recurso: \texttt{CLB}, \texttt{RAM}, \texttt{DSP}, \texttt{IO} o \texttt{INVALID}.
+Entre esos, un sitio \texttt{INVALID} no puede utilizarse para ninguna celda.
+Así, cada celda del diseño tiene un tipo y solo puede colocarse en un sitio del mismo tipo.
+
+Además, las celdas pueden ser de dos clases:
+\begin{itemize}
+    \item Las celdas móviles (denotadas con \texttt{M}) tienen una posición que puede modificarse y debe ser determinada por el algoritmo.
+    \item Las celdas fijas (denotadas con \texttt{F}) tienen una posición predefinida que no debe modificarse.
+\end{itemize}
+
+Luego, todos los benchmarks comparten la misma arquitectura.
+Este es un grid de $168 \times 480 = 80640$ sitios, de los cuales $67200$ son \texttt{CLB}, $1728$ \texttt{RAM}, $768$ \texttt{DSP}, $64$ \texttt{IO} y $10880$ \texttt{INVALID}.
+Entonces, lo que cambia entre benchmarks es el tamaño del diseño (cantidad de celdas y nets) y la mezcla de tipos de celda, como se muestra en la Tabla \ref{tab:benchmarks}.
+Las únicas celdas fijas son de tipo \texttt{IO}.
+Existe además un sexto benchmark sorpresa (FPGA05) que no se conoce de antemano.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {ccccccc}
+    }
+        \toprule
+        Benchmark & Celdas & Nets & CLB & RAM & DSP & IO \\
+        \midrule
+        FPGA00 & $249$     & $1531$   & $241$     & $2$   & $2$   & $4$  \\
+        FPGA01 & $9479$  & $44750$  & $9470$  & $0$   & $0$   & $9$  \\
+        FPGA02 & $14643$ & $66538$  & $14434$ & $100$ & $100$ & $9$  \\
+        FPGA03 & $45556$ & $179475$ & $44437$ & $600$ & $500$ & $19$ \\
+        FPGA04 & $46522$ & $207586$ & $45403$ & $600$ & $500$ & $19$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Características de los benchmarks proporcionados.}
+    \label{tab:benchmarks}
+\end{table}
+
+\subsection{Conectividad}
+
+La conectividad se describe mediante nets, donde cada net agrupa un conjunto de celdas que están conectadas entre sí y una celda puede pertenecer a varias nets.
+Como diferenciación importante, para este proyecto no se distingue entre entradas y salidas; solo interesa qué celdas comparten una net.
+
+\subsection{Placement válido}
+
+El enunciado establece que un placement es válido únicamente si cumple todas las condiciones mostradas a continuación:
+
+\begin{enumerate}
+    \item Todas las celdas están colocadas y cada una aparece exactamente una vez en el archivo de salida.
+    \item Cada celda ocupa un sitio de su mismo tipo y dentro de los límites del dispositivo.
+    \item Ningún sitio es utilizado por más de una celda.
+    \item Las celdas fijas conservan exactamente sus coordenadas originales.
+    \item Ninguna celda se coloca en un sitio \texttt{INVALID}.
+\end{enumerate}
+
+Asimismo, un placement que viole cualquiera de estas condiciones es inválido independientemente de su HPWL.
+
+\subsection{Función de costo HPWL}
+
+Para una net $N$ que conecta un conjunto de celdas $C$, se determina el rectángulo más pequeño que contiene a todas ellas, llamado \textit{bounding box}.
+El HPWL de la net es el semiperímetro de ese rectángulo:
+
+\begin{equation}
+    \mathrm{HPWL}_N = \Bigl(\max_{c \in N} x_c - \min_{c \in N} x_c\Bigr)
+    + \Bigl(\max_{c \in N} y_c - \min_{c \in N} y_c\Bigr).
+    \label{eq:hpwl_net}
+\end{equation}
+
+El HPWL total del diseño es la suma sobre todas las nets:
+
+\begin{equation}
+    \mathrm{HPWL}_{\mathrm{total}} = \sum_{n \in N} \mathrm{HPWL}_n.
+    \label{eq:hpwl_total}
+\end{equation}
+
+Entonces, entre dos placements válidos, se considera mejor el de menor HPWL total.
+Nótese que se trata de un problema de optimización combinatoria a gran escala.
+Por ello, usualmente se aborda con heurísticas y no de forma exacta.
+
+\subsection{Formatos de entrada y salida}
+
+Cada benchmark se compone de tres archivos de entrada:
+
+\begin{itemize}
+    \item El archivo \texttt{.nets} contiene una net por línea con el formato: \texttt{<nombre\_net>\ <celda\_1>\ \dots\ <celda\_n>}.
+
+    \item En el \texttt{.sitemap}, la primera línea contiene las dimensiones del grid con el formato: \texttt{<ancho>\ <alto>}.
+    Las siguientes líneas indican el tipo de recurso de cada posición con el formato: \texttt{<x>\ <y>\ <tipo>}.
+
+    \item El archivo \texttt{.pl} contiene una celda por línea con el formato: \texttt{<nombre>\ <tipo>\ <x>\ <y>\ <estado>}.
+    Para las celdas móviles, las coordenadas corresponden a un placement inicial legal generado aleatoriamente, que puede usarse como punto de partida o descartarse.
+    Las coordenadas de las celdas fijas deben conservarse, como se mencionó anteriormente.
+\end{itemize}
+
+La salida es un archivo \texttt{.pl} con el mismo formato que incluye tanto las celdas móviles como las fijas.
+La legalidad y el HPWL de este archivo se verifican con el ejecutable \texttt{evaluator} proporcionado por el profesor.

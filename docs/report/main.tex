@@ -1,0 +1,92 @@
+% =============================================================================
+% main.tex
+% =============================================================================
+
+\documentclass[12pt,letterpaper]{reporte}
+
+% Referencias bibliográficas
+\addbibresource{references.bib}
+
+% Código en línea de comandos
+\pdfsuppresswarningpagegroup=1 % Logos en PDF con grupo de página
+\usepackage{listings}
+\usetikzlibrary{shapes.geometric}
+\lstset{
+    basicstyle=\codefontsize\ttfamily,
+    frame=tb,
+    framesep=2mm,
+    xleftmargin=1.5em,
+    xrightmargin=1.5em,
+    breaklines=true,
+    breakatwhitespace=true,
+    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    aboveskip=6pt,
+    belowskip=6pt,
+}
+
+% Información
+\courseinitials{IE-0411}
+\coursename{Diseño VLSI}
+\coursegroup{1}
+\faculty{Escuela de Ingeniería Eléctrica}
+\university{Universidad de Costa Rica}
+\addprofessor{Ing. Erick Carvajal Barboza, Ph.D.}
+\title{Proyecto}
+\subtitle{Algoritmo de Placement para FPGAs}
+\DTMsavedate{deadline}{2026-11-12}
+
+% Autores
+\addauthor{Daniel Sáenz Obando}{C37099}{daniel.saenzobando@ucr.ac.cr}
+\addauthor{Brandon Jiménez Campos}{C33972}{brandon.jimenezcampos@ucr.ac.cr}
+
+%%
+% Inicio del documento
+%%
+\begin{document}
+
+% Portada (el entorno titlepage reinicia el contador de páginas, por eso se
+% desactivan temporalmente las anclas de página para evitar un destino repetido)
+\hypersetup{pageanchor=false}
+\maketitle
+\newpage
+\hypersetup{pageanchor=true}
+
+% Tabla de contenidos
+\tableofcontents
+\newpage
+
+% Contenidos
+\input{content/1_descripcion_problema}
+\newpage
+
+\input{content/2_descripcion_algoritmo}
+\newpage
+
+\input{content/3_estructuras_datos}
+\newpage
+
+\input{content/4_placement_inicial}
+\newpage
+
+\input{content/5_estrategia_hpwl}
+\newpage
+
+\input{content/6_experimentos}
+\newpage
+
+\input{content/7_resultados}
+\newpage
+
+\input{content/8_analisis}
+\newpage
+
+\input{content/9_mejoras}
+\newpage
+
+\section{Referencias bibliográficas}
+\printbibliography[heading=none]
+
+\end{document}

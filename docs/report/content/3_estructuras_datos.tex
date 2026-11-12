@@ -1,0 +1,119 @@
+% =============================================================================
+% 3_estructuras_datos.tex
+% =============================================================================
+
+\section{Representaciones y estructuras de datos}
+\label{sec:estructuras}
+
+Como se explicó en la Sección \ref{sec:poo}, los conceptos principales del problema se representan utilizando programación orientada a objetos; específicamente con las clases \texttt{Netlist}, \texttt{Grid}, \texttt{Placement}, \texttt{Hpwl} y \texttt{Annealer}.
+Los datos simples, como las celdas y los parámetros del \textit{annealing}, se agrupan en \texttt{structs}.
+
+La idea principal respecto a las estructuras de datos fue separar la información que dan los archivos leídos de los cambios durante la optimización.
+Por lo que, el netlist y el grid se construyen una sola vez al leer los archivos y no se modifican después.
+El placement y el HPWL guardado son el único estado que cambia y por eso son lo único que se actualiza en cada movimiento.
+Asimismo, todas las estructuras usan índices enteros y vectores contiguos, en lugar de nombres o mapas, para que el acceso a una celda, una net o un sitio sea directo.
+
+La Tabla \ref{tab:estructuras} resume los vectores principales de cada estructura y las subsecciones siguientes los describen.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        width = \linewidth,
+        colspec = {X[1.2,l]X[1.3,l]X[2.2,l]X[1.5,l]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Estructura & Vector & Valor guardado & Indexación \\
+        \midrule
+        \SetCell[r=2]{m} \texttt{Netlist} & Celdas de cada net & Ids de las celdas de la net & Id de la net \\
+        & Nets de cada celda & Ids de las nets de la celda & Id de la celda \\
+        \midrule
+        \texttt{Grid} & Tipo de sitio & Tipo de recurso del sitio & Índice del sitio \\
+        \midrule
+        \SetCell[r=2]{m} \texttt{Placement} & $x$, $y$ & Coordenadas de la celda & Id de la celda \\
+        & Ocupación & Id de la celda que ocupa el sitio, o $-1$ & Índice del sitio \\
+        \midrule
+        \texttt{Hpwl} & Costo de net & HPWL actual de la net & Id de la net \\
+        \bottomrule
+    \end{tblr}
+    \caption{Vectores principales del programa.}
+    \label{tab:estructuras}
+\end{table}
+
+\subsection{Tipos de sitio y celdas}
+
+Los tipos de recurso se representan con un \texttt{enum} (\texttt{CLB}, \texttt{RAM}, \texttt{DSP}, \texttt{IO} e \texttt{INVALID}).
+Cada celda es un \texttt{struct} con su nombre, su tipo, su estado (fija o móvil) y las coordenadas que traía el archivo \texttt{.pl} de entrada.
+
+Las celdas de los benchmarks se llaman \texttt{cell\_<id>} y aparecen en orden en el archivo \texttt{.pl}.
+El programa aprovecha esto y usa el número del nombre como identificador de la celda, que a la vez es su posición en los vectores.
+De este modo, convertir el nombre de una celda de un archivo \texttt{.nets} en su identificador no requiere una tabla de búsqueda.
+
+\subsection{Conexión celda-nets y net-celdas}
+
+La conexión se guarda en los dos sentidos.
+Para cada net se guarda el vector con los identificadores de sus celdas.
+Para cada celda se guarda el vector con los identificadores de las nets a las que pertenece.
+El primero permite calcular el HPWL de una net, y el segundo permite saber qué nets cambian cuando se mueve una celda.
+
+Al agregar una net se ordenan sus celdas y se eliminan las repetidas.
+Esto garantiza que cada net aparezca una sola vez en el vector de cada una de sus celdas.
+
+\subsection{Grid y sitios}
+
+El grid guarda el tipo de cada sitio en un único vector unidimensional de $W \times H$ elementos.
+El sitio $(x, y)$ se identifica con el índice dado por:
+\begin{equation}
+    s(x, y) = y \cdot W + x.
+    \label{eq:site_index}
+\end{equation}
+Los sitios que no aparecen en el archivo \texttt{.sitemap} quedan como \texttt{INVALID}, por lo que ninguna celda puede ocuparlos.
+Para consultar el tipo de un sitio es una indexación directa, sin tener que recorrer el grid, lo cual es más eficiente.
+
+\subsection{Placement y ocupación}
+
+El placement guarda las coordenadas de cada celda en dos vectores, $x$ e $y$, indexados por el identificador de la celda.
+Además guarda un vector de ocupación con una entrada por sitio del grid, indexado por el índice del sitio.
+Cada entrada contiene el identificador de la celda que ocupa el sitio, o $-1$ si el sitio está libre.
+
+Con estas dos estructuras se pueden consultar en tiempo constante tanto la posición de una celda como la celda que ocupa una posición.
+Esto es lo que necesita el algoritmo, porque al proponer un destino $(x, y)$ para una celda, se consulta el vector de ocupación para saber si el movimiento es un \textit{move} (el sitio está libre) o un \textit{swap} (el sitio está ocupado), y se puede validar sin recorrer el diseño.
+
+Los movimientos solo se aplican mediante dos operaciones que conservan la legalidad de las celdas:
+\begin{itemize}
+    \item \texttt{move(c, x, y)} es válido si la celda $c$ no es fija, el destino está dentro del grid, el sitio es de su mismo tipo y su entrada de ocupación es $-1$.
+    Actualiza las coordenadas de $c$, libera el sitio anterior y ocupa el nuevo en el vector de ocupación.
+
+    \item \texttt{swap(a, b)} es válido si $a \neq b$, ninguna de las dos es fija y ambas son del mismo tipo.
+    Intercambia las coordenadas de las dos celdas y actualiza sus dos entradas en el vector de ocupación.
+\end{itemize}
+
+Como los movimientos válidos solo ocupan sitios libres de su mismo tipo e intercambian celdas del mismo tipo, el placement se mantiene legal en todo momento.
+Las celdas fijas nunca se mueven, ya que las operaciones las rechazan y el algoritmo solo escoge celdas del vector de celdas móviles, por lo que conservan sus coordenadas originales.
+
+\subsection{Cálculo incremental del HPWL}
+
+No resulta práctico recalcular el HPWL de todo el circuito cada vez que se propone mover una celda, puesto que solo cambian las nets pertenecientes a ella.
+Por ello se guarda el HPWL actual de cada net en un vector indexado por net, junto con la suma de esos valores, que es el costo que optimiza el \textit{annealing}.
+Estos valores se almacenan como enteros de 64 bits para evitar desbordamientos en los diseños más grandes.
+
+Para evaluar el movimiento de una celda $c$ a una nueva posición, se recorren únicamente las nets de $c$.
+Para cada una se calcula el HPWL como si $c$ estuviera en la posición propuesta, y se resta el valor guardado.
+Así, la suma de estas diferencias es el cambio del HPWL total.
+
+El HPWL de una net se calcula recorriendo sus celdas para obtener el rectángulo mínimo.
+Al encontrar la celda que se movería, se usa la coordenada propuesta en lugar de la actual, por lo que la evaluación no modifica ninguna coordenada ni el total.
+Así, un movimiento rechazado cuesta nada más su evaluación, que es proporcional a la suma de los tamaños de las nets de la celda y no al tamaño del diseño.
+Para evaluar un intercambio de dos celdas se recorren las nets de ambas y las nets que contienen a las dos celdas se cuentan una sola vez.
+
+Las nets con más celdas que \texttt{max\_degree} se ignoran durante el \textit{annealing} por el costo de recorrerlas, como se justifica en la Sección \ref{sec:max_degree}.
+Por lo tanto, el costo guardado corresponde únicamente a las nets que no se ignoran.
+
+Solo cuando se acepta un movimiento, se aplica en \texttt{Placement} y luego se llama a \texttt{update(c)} para un \textit{move} o a \texttt{update(a, b)} para un \textit{swap}.
+Este método recalcula y guarda el HPWL de cada net afectada, una sola vez, y ajusta el total con la diferencia, de modo que el costo total está disponible en tiempo constante en todo momento.
+Aparte, \texttt{Placement} tiene una función que recorre todas las nets sin ignorar ninguna, y se usa únicamente para medir el HPWL real al inicio y al final.
+
+\subsection{Otras estructuras}
+
+Además de las anteriores, el \textit{annealing} guarda el vector con los identificadores de las celdas móviles, del cual escoge las celdas que propone mover.
+Para que los resultados sean reproducibles, usa el generador pseudoaleatorio \texttt{std::mt19937}, como se explicó anteriormente.

@@ -1,0 +1,74 @@
+% =============================================================================
+% 8_analisis.tex
+% =============================================================================
+
+\section{Fortalezas y limitaciones}
+\label{sec:analisis}
+
+\subsection{Fortalezas}
+
+\begin{itemize}
+    \item
+    \textbf{Legalidad garantizada:}
+    El placement es legal desde el inicio y cada movimiento conserva la legalidad, así que el resultado final siempre es válido sin una etapa de legalización.
+    Además, si el \textit{simulated annealing} termina con un HPWL peor que el inicial, se escribe el placement inicial, que también es legal.
+
+    \item
+    \textbf{Pocos parámetros que ajustar:}
+    La temperatura inicial $T_0$, el factor de enfriamiento y el radio de la ventana se calculan durante la corrida a partir de la desviación estándar del costo y de la tasa de aceptación.
+    El único parámetro con efecto fuerte es \texttt{inner\_num} y se escoge según el tamaño del diseño.
+    Esto hizo que el mismo programa funcionara en todos los benchmarks sin cambios.
+
+    \item
+    \textbf{Implementación optimizada a bajo nivel:}
+    Una fortaleza importante es el trabajo de optimización para que cada movimiento sea muy rápido, lo cual permite evaluar más movimientos dentro del mismo tiempo.
+    Los datos se almacenan con índices enteros y vectores contiguos, por lo que todos los accesos son directos y no hay búsquedas por nombre.
+    El HPWL incremental hace que el costo de cada movimiento dependa solo de las nets de las celdas movidas y una propuesta se evalúa sin modificar el placement, así que los movimientos rechazados no hay que deshacerlos.
+    Además, ignorar las nets de alto grado reduce el tiempo por movimiento, y en los intercambios las nets compartidas se cuentan una sola vez mediante marcas por consulta.
+    También, algunos detalles como pasar el \textit{netlist}, el grid y el \textit{placement} como referencias, y devolver referencias constantes a los vectores internos, evitan copiar memoria en cada evaluación.
+
+    \item
+    \textbf{Reproducibilidad:}
+    Con la misma semilla y los mismos parámetros, el placement obtenido es idéntico, sin importar el equipo o la carga del sistema.
+\end{itemize}
+
+\subsection{Limitaciones}
+
+\begin{itemize}
+    \item
+    \textbf{Tiempo en diseños grandes:}
+    El número de movimientos por temperatura crece como $N^{4/3}$.
+    En FPGA03 y FPGA04, una corrida es mucho más larga que en los otros benchmarks, y esto limitó la cantidad de experimentos que se pudieron hacer con ellos.
+
+    \item
+    \textbf{El esfuerzo depende del equipo de referencia:}
+    Los valores de \texttt{inner\_num} de la Tabla \ref{tab:esfuerzo} se escogieron con tiempos medidos en un equipo específico.
+    En un equipo más lento la corrida tarda más que lo previsto.
+
+    \item
+    \textbf{Rangos fijos para benchmarks desconocidos:}
+    La tabla de esfuerzo tiene solo cuatro rangos, armados con los benchmarks conocidos, según su cantidad de compuertas.
+
+    \item
+    \textbf{Nets de alto grado:}
+    Las nets con más de $500$ celdas no se optimizan durante el \textit{simulated annealing}, así que el costo que se optimiza no es exactamente el HPWL que se reporta.
+    Con $\texttt{max\_degree} = 2000$ se vio que incluir más nets puede mejorar el resultado en algunos casos, a cambio de mucho más tiempo.
+
+    \item
+    \textbf{No se conserva el mejor estado visto:}
+    El algoritmo termina en el estado final del enfriamiento, que no es necesariamente el mejor visitado.
+    En la práctica la diferencia es pequeña, porque la pasada final a temperatura cero solo acepta movimientos que no empeoran y las últimas temperaturas ya son muy frías.
+
+    \item
+    \textbf{El placement inicial se aprovecha poco:}
+    La temperatura inicial es tan alta que casi todos los movimientos se aceptan al comienzo, por lo que la estructura del placement inicial del benchmark se pierde en las primeras temperaturas.
+    Como ese placement es aleatorio, esto no perjudica el resultado, pero tampoco permite ahorrar tiempo partiendo de una mejor solución.
+
+    \item
+    \textbf{Movimientos desperdiciados en celdas \texttt{RAM} y \texttt{DSP}:}
+    Con ventanas pequeñas, muchas propuestas para estas celdas caen en sitios de otro tipo y se descartan.
+
+    \item
+    \textbf{Un solo hilo:}
+    El algoritmo es secuencial y no aprovecha los varios núcleos del procesador.
+\end{itemize}

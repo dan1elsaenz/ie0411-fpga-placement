@@ -1,0 +1,45 @@
+% =============================================================================
+% 9_mejoras.tex
+% =============================================================================
+
+\section{Posibles mejoras}
+\label{sec:mejoras}
+
+A partir de las limitaciones observadas, se proponen las siguientes mejoras:
+
+\begin{itemize}
+    \item
+    \textbf{Destinos por tipo de sitio:}
+    En lugar de escoger una coordenada al azar dentro de la ventana, se puede escoger directamente un sitio del mismo tipo que la celda.
+    Esto eliminaría las propuestas descartadas de las celdas \texttt{RAM} y \texttt{DSP}, que tienen menores opciones en el grid.
+    Esta idea se intentó durante el desarrollo, pero no resultó rentable con la forma en que se implementó: no mejoró el HPWL y como cada propuesta requería buscar el sitio dentro de la ventana, aumentó considerablemente el tiempo por movimiento.
+    Proponer cualquier coordenada y rechazar las ilegales resultó más barato, por lo que se revirtió el cambio.
+    Aún así, podría funcionar con una implementación distinta.
+
+    \item
+    \textbf{Mejorar el destino dirigido:}
+    La probabilidad de usar el destino dirigido ($0.6$) y el límite de $100$ celdas por net son constantes fijas que no se ajustan a cada benchmark ni a cada etapa de la corrida.
+    Una opción es variar la probabilidad con la temperatura o con la tasa de aceptación, por ejemplo usando más el destino dirigido cuando el costo ya está cerca de un mínimo.
+    Además, la net a la que se apunta se escoge con probabilidad uniforme entre las de la celda, y se podría escoger según su aporte al HPWL para dirigir más movimientos a las nets más largas.
+
+    \item
+    \textbf{\textit{Bounding box} incremental:}
+    Actualmente el costo de una net se recalcula recorriendo todas sus celdas.
+    Si además de los límites del \textit{bounding box} se guarda cuántas celdas están en cada borde, la mayoría de los movimientos se pueden evaluar en $O(1)$ por net, y solo hace falta recorrer la net completa cuando se mueve la única celda de un borde.
+    Esto permitiría incluir más nets de alto grado sin aumentar tanto el tiempo.
+    Esta técnica se estudió pero no se implementó por cuestiones de tiempo y complejidad.
+
+    \item
+    \textbf{Placement inicial constructivo:}
+    Un placement inicial que ya agrupe celdas conectadas, por ejemplo por particionamiento o con un método analítico, permitiría arrancar el \textit{simulated annealing} a una temperatura más baja y saltarse la parte inicial del calendario.
+    Para aprovecharlo habría que reemplazar la temperatura inicial de $20\sigma$ por una menor, de modo que no se pierda la estructura de ese placement al comienzo.
+
+    \item
+    \textbf{Control de tiempo adaptativo:}
+    En vez de escoger el esfuerzo con una tabla fija, se puede medir el tiempo de las primeras temperaturas y ajustar \texttt{inner\_num} durante la ejecución para terminar el calendario completo antes del límite.
+
+    \item
+    \textbf{Paralelismo:}
+    Una opción sencilla es correr varias semillas en paralelo y quedarse con la mejor.
+    Sin embargo, como se vio en los experimentos, varias corridas simultáneas se vuelven mucho más lentas, así que habría que evaluar si la ganancia compensa.
+\end{itemize}

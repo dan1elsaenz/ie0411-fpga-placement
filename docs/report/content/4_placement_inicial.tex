@@ -1,0 +1,26 @@
+% =============================================================================
+% 4_placement_inicial.tex
+% =============================================================================
+
+\section{Estrategia para el placement inicial}
+\label{sec:placement_inicial}
+
+Se decidió usar directamente el placement inicial aleatorio que viene en el archivo \texttt{.pl} del benchmark, sin reemplazarlo.
+Primero, el programa lo carga y verifica que sea legal al construir el \textit{placement}, y si no lo es termina con un error.
+Luego, lo usa como estado de partida del \textit{simulated annealing}.
+Además, guarda una copia de sus coordenadas, cuyo uso se explica más adelante.
+
+El \textit{simulated annealing} y VPR no dependen de un buen punto de partida.
+La temperatura inicial se calcula como $20$ veces la desviación estándar del costo después de aplicar una cantidad de movimientos igual al número de celdas móviles y esos movimientos se aceptan siempre, sin importar si empeoran el costo y con una ventana del tamaño del grid completo.
+Por lo tanto, el estado se desordena por completo antes de empezar a enfriar y a esa temperatura inicial casi cualquier movimiento se acepta.
+Cualquier estructura que tuviera el placement inicial se pierde en las primeras temperaturas \cite{betz1997vpr}.
+
+Por esta razón, un placement que agrupe celdas conectadas, solo tendría sentido si se combina con un \textit{simulated annealing} que empiece a una temperatura baja y conserve su orden.
+Este no es el caso, como se explicó.
+
+Usar el placement del benchmark también tiene ventajas prácticas:
+\begin{itemize}
+    \item Ya es legal, por lo que no hace falta implementar una asignación inicial de celdas a sitios según su tipo.
+    \item Como todos los movimientos posteriores conservan la legalidad, el placement final es legal.
+    \item Sirve como respaldo: al terminar, el programa calcula el HPWL real del resultado y, si fuera mayor que el del placement inicial, escribe este último, que sigue siendo válido.
+\end{itemize}

@@ -1,0 +1,137 @@
+% =============================================================================
+% 6_experimentos.tex
+% =============================================================================
+
+\section{Experimentos realizados}
+\label{sec:experimentos}
+
+\subsection{Configuración experimental}
+
+El programa está escrito en C++11 y se compila con CMake.
+Para compilarlo se requiere CMake 3.12 o superior y un compilador de C++ con soporte para C++11, como GCC o Clang.
+La compilación se hace con el siguiente comando.
+
+\begin{lstlisting}
+cmake -S . -B build && cmake --build build
+\end{lstlisting}
+
+Si no se indica un tipo de compilación, CMake usa el modo \textit{Release} (\texttt{-O3}) y se activan las advertencias \texttt{-Wall -Wextra}.
+El ejecutable resultante es \texttt{build/fpga\_place}.
+
+El \texttt{evaluator} proporcionado por el profesor es un binario de Linux x86-64 que no forma parte del algoritmo.
+Se usó únicamente para revisar cada placement generado, ya que reporta integridad, legalidad y HPWL, y no para medir tiempos.
+
+Las pruebas se realizaron en dos equipos, descritos en la Tabla \ref{tab:entorno}.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {llQ[l,wd=5.5cm]},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Componente & Equipo 1 & Equipo 2 \\
+        \midrule
+        Procesador & Apple M1, $8$ núcleos & Intel Core i5-12500H, $12$ núcleos ($16$ hilos) \\
+        Memoria & $8$ GB & $16$ GB \\
+        Sistema operativo & macOS $27.2$ & Ubuntu $24.04$ \\
+        Compilador & Apple clang $21.0.0$ & g++ $13.3$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Entornos de pruebas.}
+    \label{tab:entorno}
+\end{table}
+
+\subsection{Barrido de \texttt{inner\_num}}
+
+Se varió \texttt{inner\_num} en FPGA01 y FPGA02 con la semilla $1$, como se muestra en la Tabla \ref{tab:inner_num}.
+Estas corridas se hicieron varias a la vez, por lo que solo se compara el HPWL.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {ccc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        \texttt{inner\_num} & HPWL FPGA01 & HPWL FPGA02 \\
+        \midrule
+        $1$  & $451945$ & $1118958$ \\
+        $2$  & $415939$ & $870771$ \\
+        $4$  & $395440$ & $779083$ \\
+        $8$  & --       & $745264$ \\
+        $10$ & --       & $753865$ \\
+        $12$ & $363219$ & $738219$ \\
+        $20$ & $363508$ & $721596$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Efecto de \texttt{inner\_num} sobre el HPWL.}
+    \label{tab:inner_num}
+\end{table}
+
+El HPWL mejora rápido al pasar de $1$ a $4$ y después la mejora es cada vez menor.
+En FPGA01, pasar de $12$ a $20$ ya no mejora el resultado.
+En FPGA02, $\texttt{inner\_num} = 20$ da el mejor HPWL de la tabla.
+Estas mediciones se usaron para escoger los valores de \texttt{inner\_num} de la Tabla \ref{tab:esfuerzo}.
+
+\subsection{Temperatura inicial}
+
+Se probó usar una temperatura inicial menor que $20\,\sigma$, con un factor más pequeño sobre la desviación estándar.
+En FPGA01 el HPWL mejoró un $3.6\%$, pero en FPGA02 empeoró un $1.8\%$.
+Ambos efectos quedan dentro de la variación entre semillas, que es de entre $2\%$ y $5\%$, y el signo cambia según el benchmark.
+Por eso se mantuvo la temperatura inicial de VPR.
+
+\subsection{Recalentar y encadenar etapas}
+
+Se probó usar el resultado de una corrida como entrada de una segunda, con una temperatura inicial reducida, para ver si un recalentamiento suave mejoraba el placement (Tabla \ref{tab:recalentar}).
+Esto equivale a partir de un placement ya razonable y no del desorden inicial.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {lc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Variante & HPWL medio FPGA01 \\
+        \midrule
+        Etapa 1 ($\texttt{inner\_num} = 6$) & $383268$ \\
+        Etapa 2, $T_0 = 0.0005\,\sigma$ & $405063$ \\
+        Etapa 2, $T_0 = 0.0002\,\sigma$ & $399852$ \\
+        Etapa 2, $T_0 = 0.0001\,\sigma$ & $390032$ \\
+        Etapa 2, $T_0 = 1\,\sigma$ ($\texttt{inner\_num} = 3$) & $406934$ \\
+        Etapa 2, $T_0 = 3\,\sigma$ ($\texttt{inner\_num} = 3$) & $400724$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Efecto de encadenar una segunda etapa sobre FPGA01.}
+    \label{tab:recalentar}
+\end{table}
+
+Ninguna variante mejoró el resultado de la primera etapa.
+Recalentar, aunque sea con una temperatura baja, degrada el placement que se recibe como entrada, por lo que se descartó.
+
+\subsection{Una corrida larga contra varias cortas}
+
+Con el mismo tiempo total, se comparó una sola corrida larga contra la mejor de tres corridas cortas con distinta semilla.
+La corrida larga fue mejor en ambos casos, por un $6.4\%$ en FPGA01 y un $7.8\%$ en FPGA02.
+
+\subsection{Destinos por tipo de sitio}
+
+Se probó proponer los destinos únicamente en columnas del tipo de la celda, para no proponer movimientos ilegales.
+Esto es posible porque en este grid el tipo de sitio depende solo de la columna $x$, algo que se verificó en FPGA01.
+El cambio no mejoró el HPWL y aumentó cerca de un $43\%$ el tiempo por unidad de \texttt{inner\_num}, por lo que se revirtió el cambio para efectos del proyecto (queda como punto de mejora).
+
+\subsection{Corridas en paralelo}
+
+Para ahorrar tiempo se corrieron varios benchmarks y semillas al mismo tiempo, un proceso por núcleo.
+El HPWL de cada corrida no cambia, pero el tiempo medido sí.
+En el equipo 2, la corrida de FPGA01 con la semilla $1$ y los parámetros por defecto tardó \SI{1091}{\second} de CPU con otros siete procesos en paralelo, mientras que sola tardó \SI{225}{\second}.
+En el equipo 1, el aumento fue menor, de alrededor de $1.4$ veces en general.
+Una posible causa es que los procesos compiten por la caché compartida y el ancho de banda de memoria, y que en el equipo 2 parte de los núcleos son de eficiencia y más lentos.
+Por esta razón, los tiempos de la Sección \ref{sec:resultados} son de corridas simultáneas y pueden ser mayores que los de una corrida sola.
+
+\subsection{Calibración del esfuerzo por benchmark}
+
+También se probó una variante en la que, para cada benchmark, primero se corre con $\texttt{inner\_num} = 1$, se mide el tiempo y se escala \texttt{inner\_num} para usar cerca del $70\%$ del límite, con un corte por tiempo en ese mismo valor.
+En FPGA01 y FPGA02 dio resultados comparables a los del esfuerzo fijo.
+Sin embargo, esta variante depende del equipo en el que se mida, porque el mismo benchmark puede recibir un esfuerzo distinto según la carga del sistema.

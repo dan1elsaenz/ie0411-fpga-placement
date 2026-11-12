@@ -1,0 +1,266 @@
+% =============================================================================
+% 2_descripcion_algoritmo.tex
+% =============================================================================
+
+\section{Descripción del algoritmo desarrollado}
+\label{sec:algoritmo}
+
+El algoritmo implementado es un \textit{simulated annealing} que parte del placement inicial legal del benchmark y lo mejora mediante movimientos locales de celdas.
+El calendario de temperatura, el criterio de parada y el ajuste del rango de movimientos siguen el esquema de VPR \cite{betz1997vpr}, adaptado a las restricciones de este proyecto.
+
+\subsection{Etapas del algoritmo}
+
+La Figura \ref{fig:flujo} resume el flujo del programa y la lista siguiente detalla cada etapa.
+
+\begin{figure}[htb]
+    \centering
+    \begin{tikzpicture}[
+        font=\small,
+        nucleo/.style={draw=grafito, fill=grafito, text=white, text width=2.85cm, align=center,
+                       minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+        otro/.style={draw=grafito, fill=plata!40, text=black, text width=2.85cm, align=center,
+                     minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+        decision/.style={otro, diamond, aspect=2.4, inner sep=0pt, text width=2.0cm,
+                         minimum width=3.1cm, minimum height=1.3cm},
+        flecha/.style={->, thick, grafito},
+    ]
+        % Fila superior
+        \node[otro] (lectura) at (0, 0) {Lectura de\\entradas};
+        \node[otro] (valida) at (4, 0) {Validación del\\placement inicial};
+        \node[nucleo] (inicio) at (8, 0) {Inicialización\\y $T_0$};
+        \node[nucleo] (ciclo) at (12, 0) {Ciclo de\\enfriamiento};
+        % Fila inferior
+        \node[decision] (parada) at (12, -2) {Parada\\alcanzada};
+        \node[nucleo] (final) at (8, -2) {Pasada final\\a $T = 0$};
+        \node[decision] (compara) at (4, -2) {HPWL final\\$\leq$ inicial};
+        \node[otro] (salida) at (0, -2) {Escritura del\\placement final};
+        \node[otro] (inicial) at (4, -4) {Escritura del\\placement inicial};
+
+        \draw[flecha] (lectura) -- (valida);
+        \draw[flecha] (valida) -- (inicio);
+        \draw[flecha] (inicio) -- (ciclo);
+        \draw[flecha] (ciclo) -- (parada);
+        \draw[flecha] (parada.east) -- ++(1.1, 0) |- node[pos=0.25, right] {No} (ciclo.east);
+        \draw[flecha] (parada) -- node[above] {Sí} (final);
+        \draw[flecha] (final) -- (compara);
+        \draw[flecha] (compara) -- node[above] {Sí} (salida);
+        \draw[flecha] (compara) -- node[right] {No} (inicial);
+
+        % Leyenda
+        \draw[draw=grafito, fill=grafito] (7.4, -3.7) rectangle ++(0.5, 0.3);
+        \node[anchor=west] at (8.0, -3.55) {Etapa del \textit{simulated annealing}};
+        \draw[draw=grafito, fill=plata!40] (7.4, -4.3) rectangle ++(0.5, 0.3);
+        \node[anchor=west] at (8.0, -4.15) {Entrada, decisión o salida};
+    \end{tikzpicture}
+    \caption{Flujo del programa.}
+    \label{fig:flujo}
+\end{figure}
+
+\begin{enumerate}
+    \item
+    \textbf{Lectura de entradas:}
+    Se lee el \texttt{.sitemap} para construir el grid, el \texttt{.pl} para crear las celdas y el \texttt{.nets} para construir el netlist.
+    Cualquier error de formato detiene el programa e indica el archivo y la línea.
+
+    \item
+    \textbf{Validación del placement inicial:}
+    Antes de modificar nada, se verifica que el \texttt{.pl} de entrada cumpla las cinco condiciones de legalidad.
+    Si no las cumple, el programa termina con un error, puesto que el \textit{simulated annealing} supone que siempre parte de un estado legal.
+
+    \item
+    \textbf{Inicialización del \textit{simulated annealing}:}
+    Se arma la lista de celdas móviles, se calcula el HPWL de cada net y se determinan los parámetros de la corrida, los cuales corresponden a la cantidad de movimientos por temperatura, el tiempo máximo y la temperatura inicial $T_0$.
+
+    \item
+    \textbf{Ciclo de enfriamiento:}
+    Para cada temperatura se proponen $M$ movimientos, ya sea un \textit{move} a un sitio libre o un \textit{swap} con la celda que ocupa el sitio destino.
+    Un movimiento que no empeora el HPWL se acepta siempre, y uno que lo empeora se acepta con una probabilidad que disminuye con el empeoramiento y con la temperatura \cite{kirkpatrick1983}.
+    Al terminar la temperatura se calcula la tasa de aceptación y con ella se actualizan la temperatura y el rango de movimientos.
+
+    \item
+    \textbf{Pasada final a $T = 0$:}
+    Cuando se cumple el criterio de parada, se hace una última ronda de $M$ movimientos que solo acepta los que no empeoran el costo.
+
+    \item
+    \textbf{Escritura de la salida:}
+    Se recalcula el HPWL total desde cero sobre todas las nets.
+    Si es menor o igual que el HPWL inicial se escribe el placement obtenido, y si no se escribe el placement inicial.
+\end{enumerate}
+
+El detalle de los movimientos, de la regla de aceptación y del calendario de enfriamiento se presenta en la Sección \ref{sec:estrategia}.
+
+\subsection{Justificación de las decisiones}
+
+\subsubsection{Elección del método}
+
+Se eligió \textit{simulated annealing} \cite{kirkpatrick1983} porque el enunciado lo propone como una de las alternativas para resolver el problema y es uno de los algoritmos que se estudiaron en el curso.
+Entre los métodos sugeridos, también es de los más sencillos de implementar, pues solo requiere proponer movimientos, evaluar su cambio de costo y decidir si se aceptan.
+Esto permite trabajar directamente sobre un placement que siempre se mantiene legal, sin etapas adicionales para corregirlo.
+
+Durante la investigación se encontró el artículo de Betz y Rose sobre VPR \cite{betz1997vpr}, que presenta un \textit{simulated annealing} adaptativo para el placement en FPGAs.
+Se decidió usarlo como base porque es un paso más allá del \textit{simulated annealing} clásico, el cual en lugar de fijar la temperatura inicial, el calendario de enfriamiento y el rango de los movimientos de antemano, los ajusta durante la ejecución según el tamaño del circuito y la tasa de aceptación observada.
+Esto permitía alcanzar mejores resultados que una versión simple del método, sin tener que calibrar a mano cada parámetro para cada benchmark.
+
+\subsubsection{Cambios respecto a VPR}
+
+Respecto a VPR se hicieron algunos cambios, para adaptar el método a este proyecto.
+Se usa el HPWL simple como costo, en lugar del costo de VPR con el factor $q(n)$ y las capacidades de canal, que describe el artículo.
+Además de intercambiar celdas, también se mueven celdas a sitios libres, puesto que el grid tiene muchos más sitios que celdas.
+Se agrega una pasada final a temperatura cero, que no forma parte del VPR, para aceptar únicamente movimientos que mejoran el costo.
+Por último, se ignoran las nets de muchísimas celdas durante el \textit{simulated annealing}, como se explica en la Sección \ref{sec:max_degree}.
+
+\subsubsection{Calendario de enfriamiento adaptativo}
+
+La primera versión del algoritmo usaba un calendario de enfriamiento fijo.
+Con ella se obtuvieron placements legales, pero los resultados dependían mucho de los valores escogidos y esos valores no se trasladaban bien de un benchmark a otro.
+Por eso se cambió a un esquema adaptativo, en el que la temperatura inicial, el factor de enfriamiento y el tamaño de la ventana de movimiento se obtienen del comportamiento del propio problema durante la corrida.
+
+\subsubsection{Selección del lenguaje de programación}
+\label{sec:poo}
+
+El programa se escribió en C++, principalmente por cuestiones de rapidez.
+Al ser un lenguaje compilado y de bajo nivel, permite controlar cómo se almacenan los datos y cómo se accede a ellos, lo cual resulta importante en un algoritmo que evalúa una enorme cantidad de movimientos.
+Además, C++ es el lenguaje más común en la programación competitiva, donde el tiempo de ejecución es una restricción central, y cuenta con una biblioteca estándar que ofrece vectores contiguos y un generador pseudoaleatorio de secuencias definida.
+
+Dentro de C++ se utilizó programación orientada a objetos.
+Los conceptos principales del problema se representan con clases que agrupan sus datos y exponen solo las operaciones necesarias.
+
+Los datos de cada clase son privados y se consultan mediante métodos de lectura.
+Además, las únicas operaciones que modifican el estado son las que la clase define explícitamente (como mover o intercambiar celdas en \texttt{Placement}).
+Esto evita que una parte del programa deje a otra en un estado inconsistente o ilegal, por ejemplo con dos celdas en un mismo sitio.
+Asimismo, cada clase tiene una responsabilidad única y la lógica de la optimización no depende de cómo se almacenan los datos.
+Las clases y sus datos se describen en la Sección \ref{sec:estructuras}.
+
+\subsubsection{Eficiencia de la implementación}
+
+Una vez escogido el algoritmo, se decidió optimizarlo lo más posible a nivel de programación para que cada movimiento fuera muy rápido.
+La razón es que el \textit{simulated annealing} propone y evalúa una cantidad enorme de movimientos y la calidad del resultado depende en buena parte de cuántos alcanza a evaluar en el tiempo disponible.
+Por lo tanto, reducir el costo de cada movimiento permite explorar más y obtener mejores placements dentro del mismo límite de tiempo.
+
+Esto se logró de dos formas principales.
+La primera es la manera en que se almacenan los datos (ver Sección \ref{sec:estructuras}).
+Las celdas, las nets y los sitios se identifican con índices enteros y se guardan en vectores contiguos, de modo que obtener las celdas de una net, las nets de una celda, la posición de una celda o la celda que ocupa un sitio es un acceso directo, sin búsquedas por nombre ni recorridos del grid.
+Además, la clase \texttt{Hpwl} guarda el HPWL de cada net y calcula el cambio de costo de un movimiento sin modificar el \textit{placement}, de modo que evaluar un movimiento solo recorre las nets de la celda involucrada y uno rechazado, que es la mayoría, cuesta únicamente su evaluación.
+
+La segunda fue analizar los cuellos de botella del algoritmo y acelerar el acceso a los datos que más se usan.
+El principal fue el recorrido de las nets con muchísimas celdas, que encarecía cada movimiento sin influir casi en el resultado, por lo que se ignoran durante el \textit{simulated annealing} (Sección \ref{sec:max_degree}).
+Estas nets se marcan en un vector de banderas, de modo que descartarlas cuesta una sola consulta.
+También se evitó contar dos veces las nets que comparten las dos celdas de un intercambio mediante un vector de marcas por consulta.
+
+Asimismo, los datos no se copian, sino que las clases reciben el \textit{netlist}, el grid y el \textit{placement} como referencias, y los métodos de consulta devuelven referencias constantes a los vectores internos, como la lista de celdas de una net o la de nets de una celda.
+Esto evita reservar y copiar memoria en cada evaluación, algo que se repetiría una enorme cantidad de veces.
+
+\subsubsection{Alternativas probadas y descartadas}
+
+Las comparaciones que respaldan estas decisiones se presentan en la Sección \ref{sec:experimentos}.
+
+Se mantuvo la temperatura inicial que propone VPR.
+Se probó usar una menor, pero las diferencias quedaron dentro de la variación normal entre semillas y no favorecían de forma consistente a ningún benchmark, por lo que no se justificaba apartarse del método de referencia.
+Por una razón parecida se descartó usar una segunda etapa que recaliente un placement ya optimizado, ya que volver a subir la temperatura deshace parte de lo ya logrado y no mejoró los resultados.
+
+Con el mismo tiempo total, se prefirió una sola corrida larga en lugar de varias cortas para quedarse con la mejor.
+Una corrida larga enfría con más cuidado y obtuvo mejores resultados que repartir ese tiempo entre varias semillas.
+Por esa razón el esfuerzo se concentra en aumentar el número de movimientos por temperatura, hasta un punto en que aumentarlo más aporta poco frente a la variación entre semillas y al tiempo que cuesta.
+
+\subsubsection{Legalidad en todo momento}
+
+Otra decisión fue mantener el placement legal en todo momento.
+Los movimientos nunca tocan celdas fijas y solo se aceptan si dejan a cada celda en un sitio libre de su mismo tipo, por lo que no hace falta una etapa de legalización al final ni penalizaciones en la función de costo.
+Se probó proponer los destinos únicamente entre sitios del tipo de la celda para evitar propuestas ilegales, pero esto no mejoró el resultado y hacía cada movimiento más lento que simplemente proponer cualquier sitio y rechazar los que no son válidos.
+Por lo que, queda como limitación y como optimización futura.
+
+\subsubsection{Independencia del benchmark}
+
+Tampoco se usa ningún parámetro ajustado a un benchmark en particular, como pide el enunciado.
+Todos los valores del algoritmo son constantes o se obtienen de datos del propio problema (cantidad de celdas móviles, cantidad de nets, dimensiones del grid y costo durante la corrida).
+Así, el mismo programa se aplica sin cambios a cualquier benchmark, incluido el sorpresa.
+Incluso el esfuerzo por defecto depende únicamente de la cantidad de celdas móviles y no del nombre ni de ninguna característica específica de un benchmark (Sección \ref{sec:esfuerzo}).
+
+\subsubsection{Nets ignoradas durante el \textit{simulated annealing}}
+\label{sec:max_degree}
+
+Durante el \textit{simulated annealing} se ignoran las nets con más de $500$ celdas (parámetro denominado \texttt{max\_degree}).
+Las celdas de esas nets se siguen moviendo normalmente por sus otras nets.
+Lo único que cambia es que el costo de esas nets no se calcula mientras corre el \textit{simulated annealing}.
+
+La principal razón de esta decisión es el tiempo.
+Cada vez que se propone mover una celda hay que recorrer todas las celdas de cada una de sus nets, y una net de miles de celdas hace que ese movimiento sea mucho más caro que uno normal.
+Por ejemplo, en FPGA01, solo $21$ de las $44750$ nets tienen más de $500$ celdas y la más grande conecta $9471$.
+Sin embargo, esas $21$ nets suman $37600$ de los $164413$ pines del diseño; es decir, cerca del $23\%$ del trabajo de evaluación.
+
+Asimismo, estas nets casi no influyen en el HPWL.
+El HPWL de una net depende únicamente de su \textit{bounding box}, que es la distancia horizontal entre la celda más a la izquierda y la más a la derecha, más la distancia vertical entre la más baja y la más alta.
+No importa cuántas celdas tenga la net, porque el rectángulo no puede ser más grande que el chip.
+Entonces, una net de $2$ celdas y una de $9000$ que ocupen el mismo rectángulo cuestan lo mismo.
+
+Además, cuando una net tiene cientos de celdas repartidas por el chip, su \textit{bounding box} está definido por unas pocas celdas en los extremos.
+Mover cualquiera de las demás no cambia ni el mínimo ni el máximo en $x$ o en $y$, así que el HPWL de la net no cambia.
+Por eso, para casi todos los movimientos el $\Delta$ de estas nets es cero, y calcularlo solo gasta tiempo.
+
+En las pruebas hechas durante el desarrollo, las $21$ nets grandes de FPGA01 sumaron cerca del $1.5\%$ del HPWL total del placement final.
+
+\subsection{Parámetros, semillas y reproducibilidad}
+
+El ejecutable se llama de la siguiente forma:
+
+\begin{lstlisting}
+fpga_place <sitemap> <nets> <pl_in> <pl_out> [semilla] [inner_num] [segundos] [max_degree]
+\end{lstlisting}
+
+Los cuatro parámetros opcionales se resumen en la Tabla \ref{tab:parametros}.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        width = \linewidth,
+        colspec = {lQ[l,wd=7cm]l},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Parámetro & Descripción & Valor por defecto \\
+        \midrule
+        \texttt{semilla} & Semilla del generador aleatorio. & $1$ \\
+        \texttt{inner\_num} & Esfuerzo por temperatura: se proponen $M = \texttt{inner\_num} \cdot N^{4/3}$ movimientos. & $0$ (automático) \\
+        \texttt{segundos} & Tiempo máximo de CPU. & Negativo (automático) \\
+        \texttt{max\_degree} & Las nets con más celdas que este valor se ignoran durante el \textit{simulated annealing}. & $500$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Parámetros opcionales del programa.}
+    \label{tab:parametros}
+\end{table}
+
+Con los valores automáticos, el programa escoge \texttt{inner\_num} y el tiempo máximo según la cantidad de celdas móviles, como se explica en la Sección \ref{sec:esfuerzo}.
+
+Los números aleatorios se generan con \texttt{std::mt19937} \cite{matsumoto1998mt}, inicializado con la semilla.
+Para que los resultados sean reproducibles, los enteros y reales aleatorios se obtienen directamente de la salida del generador, con módulo y con una división entre $2^{32}$.
+La secuencia de \texttt{std::mt19937} está definida por el estándar de C++, pero la forma en que las distribuciones la transforman puede cambiar entre compiladores.
+Así, con la misma semilla y los mismos parámetros, el programa produce exactamente el mismo placement en cualquier computadora.
+
+Con los valores por defecto el esfuerzo está diseñado de antemano según el tamaño del problema, así que el límite de tiempo funciona solo como protección.
+
+\subsection{Esfuerzo por defecto}
+\label{sec:esfuerzo}
+
+Si no se indican \texttt{inner\_num} ni el tiempo máximo, el programa los toma de una tabla según la cantidad de celdas móviles, como muestra la Tabla \ref{tab:esfuerzo}.
+En todos los casos el tiempo máximo es el $90\%$ del tiempo permitido para el benchmark más restrictivo de cada rango.
+Los límites del enunciado son $300$ s para FPGA00, $360$ s para FPGA01, $900$ s para FPGA02 y $9000$ s para FPGA03.
+El rango de más de $30000$ celdas usa el tiempo de FPGA03, que es menor al de FPGA04 y al del benchmark sorpresa.
+
+\begin{table}[htb]
+    \centering
+    \begin{tblr}{
+        colspec = {ccc},
+        row{2-Z} = {rowsep=2pt},
+    }
+        \toprule
+        Celdas móviles & \texttt{inner\_num} & Tiempo máximo (s) \\
+        \midrule
+        $N < 1000$ & $430$ & $270$ \\
+        $1000 \leq N < 12000$ & $10$ & $324$ \\
+        $12000 \leq N < 30000$ & $9$ & $810$ \\
+        $N \geq 30000$ & $12$ & $8100$ \\
+        \bottomrule
+    \end{tblr}
+    \caption{Esfuerzo y tiempo máximo por defecto según el tamaño del problema.}
+    \label{tab:esfuerzo}
+\end{table}
