@@ -1,6 +1,6 @@
 /**
  * @file annealer.cpp
- * @brief Simulated annealing para minimizar el HPWL de un placement.
+ * @brief Simulated annealing.
  *
  * @author Daniel Sáenz
  * @author Brandon Jiménez
@@ -8,106 +8,53 @@
  */
 #include "annealer.hpp"
 
-#include <math.h>
-#include <stdio.h>
-#include <time.h>
-
 #include <algorithm>
-#include <vector>
+#include <math.h>
 
-#include "hpwl.hpp"
-
-namespace {
-
-/**
- * Runtime máximo estimado (s) según las celdas movibles n. Ajuste de potencia
- * a la tabla del enunciado (FPGA01 360 s, FPGA02 900 s, FPGA03 2 h 30 min);
- * nunca menos de 5 min (FPGA00).
- */
-double runtime_limit_estimate(double n) {
-  double limit = 360.0 * pow(n / 9479.0, 2.07);
-  return limit < 300.0 ? 300.0 : limit;
+// Esfuerzo y tiempo máximo según las celdas movibles
+static void default_effort(int movable_cells, double &inner_num,
+                           double &max_seconds) {
+  if (movable_cells < 1000) {
+    inner_num = 100.0;
+    max_seconds = 240.0;
+  } else if (movable_cells < 12000) {
+    inner_num = 6.6;
+    max_seconds = 288.0;
+  } else if (movable_cells < 30000) {
+    inner_num = 7.0;
+    max_seconds = 709.0;
+  } else {
+    inner_num = 8.6;
+    max_seconds = 7400.0;
+  }
 }
 
-/**
- * Tiempo estimado (s) de una corrida con inner_num = 1. Ajuste de potencia a
- * mediciones propias (FPGA01 a FPGA04, 5 procesos a la vez en un equipo de 8
- * núcleos).
- */
-double seconds_per_inner(double n) {
-  double t = 16.4 * pow(n / 9479.0, 1.9);
-  return t < 1e-3 ? 1e-3 : t;
+// Entero entre [0, n)
+static int rand_below(std::mt19937 &rng, int n) {
+  return (int)(rng() % (unsigned)n);
 }
 
-/** @brief Generador pseudoaleatorio xorshift64*; igual en todas las plataformas. */
-class Rng {
-public:
-  explicit Rng(unsigned seed) : s_(seed * 2654435761ULL + 88172645463325252ULL) {}
+// Real entre [0, 1)
+static double rand_uniform(std::mt19937 &rng) {
+  return rng() * (1.0 / 4294967296.0);
+}
 
-  /** @brief Entero en [0, n). */
-  int below(int n) { return (int)(next() % (unsigned long long)n); }
+Annealer::Annealer(const Netlist &netlist, const Grid &grid,
+                   Placement &placement, const AnnealOptions &options)
+    : netlist_(netlist), grid_(grid), pl_(placement),
+      hpwl_(netlist, placement.all_x(), placement.all_y(), options.max_degree),
+      rng_(options.seed), start_(clock()), timed_out_(false) {
+  // Registrar celdas movibles
+  for (int c = 0; c < netlist.num_cells(); c++)
+    if (!netlist.cell(c).fixed)
+      movable_.push_back(c);
 
-  /** @brief Real en [0, 1). */
-  double uniform() { return (next() >> 11) * (1.0 / 9007199254740992.0); }
-
-private:
-  unsigned long long next() {
-    s_ ^= s_ >> 12;
-    s_ ^= s_ << 25;
-    s_ ^= s_ >> 27;
-    return s_ * 2685821657736338717ULL;
-  }
-
-  unsigned long long s_; ///< Estado del generador.
-};
-
-/** @brief Resultado de proponer movimientos a una temperatura. */
-struct Stats {
-  long long valid;    ///< Propuestas legales evaluadas.
-  long long accepted; ///< Propuestas aceptadas.
-};
-
-/** @brief Estado del annealing y sus operaciones. */
-class Annealer {
-public:
-  Annealer(const Netlist &netlist, const Grid &grid, Placement &placement,
-           const AnnealOptions &options)
-      : netlist_(netlist), grid_(grid), pl_(placement), opt_(options),
-        hpwl_(netlist, placement.all_x(), placement.all_y(),
-              options.max_degree),
-        rng_(options.seed), start_(clock()), timed_out_(false) {
-    for (int c = 0; c < netlist.num_cells(); c++)
-      if (!netlist.cell(c).fixed)
-        movable_.push_back(c);
-
-    double n = (double)movable_.size();
-    inner_ = options.inner_num > 0.0 ? options.inner_num
-                                     : default_inner_num((int)movable_.size());
-    time_limit_ = options.max_seconds >= 0.0
-                      ? options.max_seconds
-                      : 0.8 * runtime_limit_estimate(n);
-  }
-
-  void run();
-
-private:
-  int propose(double temp, int range);
-  Stats run_temperature(double temp, int range, long long moves);
-  double estimate_sigma();
-  bool out_of_time();
-
-  const Netlist &netlist_;
-  const Grid &grid_;
-  Placement &pl_;
-  AnnealOptions opt_;
-  Hpwl hpwl_;
-  Rng rng_;
-  std::vector<int> movable_; ///< Ids de las celdas no fijas.
-  clock_t start_;            ///< Instante de inicio.
-  bool timed_out_;           ///< true si se agotó el tiempo máximo.
-  double inner_;             ///< inner_num que se usa en esta corrida.
-  double time_limit_;        ///< Tiempo máximo de CPU en s; 0 = sin límite.
-};
+  // Tomar de la tabla de tamaños
+  double auto_inner, auto_seconds;
+  default_effort((int)movable_.size(), auto_inner, auto_seconds);
+  inner_ = options.inner_num > 0.0 ? options.inner_num : auto_inner;
+  time_limit_ = options.max_seconds >= 0.0 ? options.max_seconds : auto_seconds;
+}
 
 bool Annealer::out_of_time() {
   if (time_limit_ <= 0.0)
@@ -117,28 +64,27 @@ bool Annealer::out_of_time() {
   return timed_out_;
 }
 
-/**
- * Propone un movimiento y lo aplica si se acepta.
- * temp < 0 acepta todo; temp == 0 acepta solo si no empeora.
- * Devuelve -1 si la propuesta no es legal, 0 si se rechazó y 1 si se aceptó.
- */
 int Annealer::propose(double temp, int range) {
-  int c = movable_[rng_.below((int)movable_.size())];
-  int nx = pl_.x(c) + rng_.below(2 * range + 1) - range;
-  int ny = pl_.y(c) + rng_.below(2 * range + 1) - range;
+  // Celda al azar y destino al azar dentro de la ventana de radio range
+  int c = movable_[rand_below(rng_, (int)movable_.size())];
+  int nx = pl_.x(c) + rand_below(rng_, 2 * range + 1) - range;
+  int ny = pl_.y(c) + rand_below(rng_, 2 * range + 1) - range;
   if (!grid_.in_bounds(nx, ny))
     return -1;
 
+  // Si el destino está ocupado se intercambia, si no se mueve
   int other = pl_.occupant(nx, ny);
   bool swap = (other >= 0);
   if (swap ? !pl_.can_swap(c, other) : !pl_.can_move(c, nx, ny))
     return -1;
 
-  long long delta = swap ? hpwl_.delta_swap(c, other)
-                         : hpwl_.delta_move(c, nx, ny);
+  long long delta =
+      swap ? hpwl_.delta_swap(c, other) : hpwl_.delta_move(c, nx, ny);
 
+  // Metropolis: lo que mejora se acepta, lo que empeora con probabilidad
+  // exp(-delta / temp)
   bool accept = (temp < 0.0) || (delta <= 0) ||
-                (temp > 0.0 && rng_.uniform() < exp(-(double)delta / temp));
+                (temp > 0.0 && rand_uniform(rng_) < exp(-(double)delta / temp));
   if (!accept)
     return 0;
 
@@ -152,6 +98,7 @@ int Annealer::propose(double temp, int range) {
   return 1;
 }
 
+// El tiempo se revisa cada 4096 propuestas para no llamar a clock() siempre
 Stats Annealer::run_temperature(double temp, int range, long long moves) {
   Stats s = {0, 0};
   for (long long i = 0; i < moves; i++) {
@@ -166,7 +113,8 @@ Stats Annealer::run_temperature(double temp, int range, long long moves) {
   return s;
 }
 
-/** Desviación estándar del costo tras N movimientos aceptados (como VPR). */
+// Como VPR: se miden N movimientos aceptados, con N = celdas movibles, y se
+// rinde tras 20 N intentos si casi nada se acepta
 double Annealer::estimate_sigma() {
   long long n = (long long)movable_.size();
   int range = std::max(grid_.width(), grid_.height());
@@ -175,7 +123,7 @@ double Annealer::estimate_sigma() {
 
   for (long long tries = 0; count < n && tries < 20 * n; tries++) {
     if (propose(-1.0, range) == 1) {
-      double cost = (double)hpwl_.total();
+      double cost = (double)hpwl_.annealing_cost();
       sum += cost;
       sum2 += cost * cost;
       count++;
@@ -198,25 +146,18 @@ void Annealer::run() {
   if (moves < 1)
     moves = 1;
 
+  // Calendario de VPR: empieza con una ventana del tamaño del grid y una
+  // temperatura 20 veces la desviación estándar del costo
   double max_range = (double)std::max(grid_.width(), grid_.height());
   double range = max_range;
 
-  long long ignored_start = hpwl_.ignored_total();
   double temp = 20.0 * estimate_sigma();
-  if (opt_.verbose)
-    printf("inner_num = %.2f, tiempo máximo = %.0f s, T0 = %.2f, movimientos por "
-           "temperatura = %lld, nets ignoradas = %d\n",
-           inner_, time_limit_, temp, moves, hpwl_.num_ignored());
 
   while (temp > 0.0 && !timed_out_) {
     Stats s = run_temperature(temp, (int)(range + 0.5), moves);
     double rate = s.valid > 0 ? (double)s.accepted / s.valid : 0.0;
 
-    if (opt_.verbose)
-      printf("T = %10.3f  costo = %lld  aceptación = %.3f  rango = %.1f\n", temp,
-             hpwl_.total(), rate, range);
-
-    // Calendario de VPR
+    // Enfriamiento más lento cuando la tasa de aceptación es media
     double alpha;
     if (rate > 0.96)
       alpha = 0.5;
@@ -228,36 +169,17 @@ void Annealer::run() {
       alpha = 0.8;
     temp *= alpha;
 
+    // La ventana se ajusta para mantener una aceptación cercana a 0.44
     range *= (1.0 - 0.44 + rate);
     range = std::min(std::max(range, 1.0), max_range);
 
-    if (temp < 0.005 * (double)hpwl_.total() / netlist_.num_nets())
+    // Se detiene cuando la temperatura es pequeña frente al costo por net
+    if (temp < 0.005 * (double)hpwl_.annealing_cost() / netlist_.num_nets())
       break;
   }
 
   // Pasada final a temperatura 0: solo movimientos que no empeoran
   run_temperature(0.0, (int)(range + 0.5), moves);
-  if (opt_.verbose) {
-    printf("Final: costo = %lld\n", hpwl_.total());
-    if (hpwl_.num_ignored() > 0) {
-      long long ignored_end = hpwl_.ignored_total();
-      printf("HPWL de las %d nets ignoradas: inicio = %lld, final = %lld "
-             "(%+.2f %%); total real final = %lld\n",
-             hpwl_.num_ignored(), ignored_start, ignored_end,
-             ignored_start > 0
-                 ? 100.0 * (double)(ignored_end - ignored_start) / ignored_start
-                 : 0.0,
-             hpwl_.total() + ignored_end);
-    }
-  }
-}
-
-} // namespace
-
-double default_inner_num(int movable_cells) {
-  double n = (double)movable_cells;
-  double v = 0.3 * runtime_limit_estimate(n) / seconds_per_inner(n);
-  return std::min(std::max(v, 1.0), 100.0);
 }
 
 void anneal(const Netlist &netlist, const Grid &grid, Placement &placement,
