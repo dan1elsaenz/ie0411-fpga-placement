@@ -1,0 +1,153 @@
+% =============================================================================
+% 2_algoritmo.tex
+% =============================================================================
+
+\subsection{Algoritmo}
+
+\begin{frame}{Visión general del algoritmo}
+  \centering
+  \begin{tikzpicture}[
+      scale=0.78, transform shape,
+      font=\small,
+      nucleo/.style={draw=AzulUCR, fill=AzulUCR, text=white, text width=2.85cm, align=center,
+                     minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+      otro/.style={draw=AzulUCR, fill=white, text=black, text width=2.85cm, align=center,
+                   minimum width=3.1cm, minimum height=0.9cm, inner sep=2pt},
+      decision/.style={otro, diamond, aspect=2.4, inner sep=0pt, text width=2.0cm,
+                       minimum width=3.1cm, minimum height=1.3cm},
+      flecha/.style={->, thick, AzulUCR},
+  ]
+      % Fila superior
+      \node[otro] (lectura) at (0, 0) {Lectura de\\entradas};
+      \node[otro] (valida) at (4, 0) {Validación del\\placement inicial};
+      \node[nucleo] (inicio) at (8, 0) {Inicialización\\y $T_0$};
+      \node[nucleo] (ciclo) at (12, 0) {Ciclo de\\enfriamiento};
+      % Fila inferior
+      \node[decision] (parada) at (12, -2) {Parada\\alcanzada};
+      \node[nucleo] (final) at (8, -2) {Pasada final\\a $T = 0$};
+      \node[decision] (compara) at (4, -2) {HPWL final\\$\leq$ inicial};
+      \node[otro] (salida) at (0, -2) {Escritura del\\placement final};
+      \node[otro] (inicial) at (4, -4) {Escritura del\\placement inicial};
+
+      \draw[flecha] (lectura) -- (valida);
+      \draw[flecha] (valida) -- (inicio);
+      \draw[flecha] (inicio) -- (ciclo);
+      \draw[flecha] (ciclo) -- (parada);
+      \draw[flecha] (parada.east) -- ++(1.1, 0) |- node[pos=0.25, right] {No} (ciclo.east);
+      \draw[flecha] (parada) -- node[above] {Sí} (final);
+      \draw[flecha] (final) -- (compara);
+      \draw[flecha] (compara) -- node[above] {Sí} (salida);
+      \draw[flecha] (compara) -- node[right] {No} (inicial);
+
+      % Leyenda
+      \draw[draw=AzulUCR, fill=AzulUCR] (7.4, -3.7) rectangle ++(0.5, 0.3);
+      \node[anchor=west] at (8.0, -3.55) {Etapa del \textit{simulated annealing}};
+      \draw[draw=AzulUCR, fill=white] (7.4, -4.3) rectangle ++(0.5, 0.3);
+      \node[anchor=west] at (8.0, -4.15) {Entrada, decisión o salida};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Estructuras de datos y HPWL incremental}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Estructuras:}}
+      \begin{itemize}
+        \item Clases \texttt{Netlist}, \texttt{Grid}, \texttt{Placement}, \texttt{Hpwl} y \texttt{Annealer}.
+        \item Índices enteros y vectores contiguos, sin búsquedas por nombre.
+        \item Conectividad en ambos sentidos: celdas de cada net y nets de cada celda.
+        \item Grid y ocupación como vectores por sitio.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{HPWL incremental:}}
+      \begin{itemize}
+        \item Se guarda el HPWL de cada net y el total.
+        \item Al proponer un movimiento, solo se recorren las nets de las celdas movidas.
+        \item La propuesta se evalúa sin modificar el placement, así que rechazar no cuesta deshacer nada.
+        \item Las nets con más de $500$ celdas se ignoran en el \textit{annealing}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.2cm}
+\end{frame}
+
+\begin{frame}{Placement inicial}
+  \begin{itemize}
+    \item Se usa directamente el placement aleatorio del \texttt{.pl} del benchmark, sin reemplazarlo.
+    \item Se guarda en los vectores \texttt{x} e \texttt{y} de la clase \texttt{Placement}.
+    \item $T_0$ es tan alta que casi todo se acepta, así que la estructura inicial se pierde en las primeras temperaturas.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Estrategia para reducir HPWL}
+  \vspace{-2em}
+  \footnotesize
+  \begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \item \textbf{Costo:} HPWL total.
+    \item \textbf{Movimientos:} Se escoge un destino en una ventana de radio $R$. También un 60\% de probabilidad para colocarla dentro del bounding box.
+    \item \textbf{Aceptación:} siempre si $\Delta \leq 0$; si no, con probabilidad $e^{-\Delta/T}$ \cite{kirkpatrick1983}.
+    \item \textbf{Calendario adaptativo (VPR \cite{betz1997vpr}):}
+    \begin{itemize}
+      \setlength{\itemsep}{0pt}
+      \item $T_0 = 20\,\sigma$ y $M = \texttt{inner\_num} \cdot N^{4/3}$ por temperatura.
+      \item $T \leftarrow \alpha(r)\,T$ según la tasa de aceptación $r$.
+      \item $R \leftarrow R\,(1 - 0.44 + r)$.
+      \item Parada: $T < 0.005 \cdot \text{costo}/|N|$.
+    \end{itemize}
+  \end{itemize}
+
+  \vspace{0.2em}
+  \centering
+  \includegraphics[height=0.36\textheight,keepaspectratio]{grafica_e_delta_T.png}\hfill
+  \includegraphics[height=0.38\textheight,keepaspectratio]{bounding_box_hpwl_small.png}
+\end{frame}
+
+\begin{frame}{Ciclo de enfriamiento}
+  \centering
+  \begin{tikzpicture}[
+      scale=0.88, transform shape,
+      font=\footnotesize,
+      nucleo/.style={draw=AzulUCR, fill=AzulUCR, text=white, text width=2.15cm, align=center,
+                     minimum width=2.3cm, minimum height=0.9cm, inner sep=2pt},
+      otro/.style={draw=AzulUCR, fill=white, text=black, text width=2.15cm, align=center,
+                   minimum width=2.3cm, minimum height=0.9cm, inner sep=2pt},
+      decision/.style={otro, diamond, aspect=2.4, inner sep=0pt, text width=1.7cm,
+                       minimum width=2.7cm, minimum height=1.2cm},
+      flecha/.style={->, thick, AzulUCR},
+  ]
+      % Fila superior: control de la temperatura
+      \node[decision] (cuenta) at (0, 0) {Propuestas\\hechas $= M$};
+      \node[nucleo] (tasa) at (3.0, 0) {Tasa de\\aceptación $r$};
+      \node[nucleo] (act) at (6.0, 0) {Actualizar\\$T$ y $R$};
+      \node[decision] (parada) at (9.0, 0) {Parada\\alcanzada};
+      \node[nucleo] (final) at (12.0, 0) {Pasada final\\a $T = 0$};
+      % Fila inferior: una propuesta
+      \node[nucleo] (propone) at (0, -2.4) {Escoger celda\\y destino};
+      \node[decision] (valida) at (3.0, -2.4) {Propuesta\\válida};
+      \node[nucleo] (delta) at (6.0, -2.4) {Calcular $\Delta$\\del HPWL};
+      \node[decision] (acepta) at (9.0, -2.4) {Aceptar\\movimiento};
+      \node[nucleo] (aplica) at (12.0, -2.4) {Aplicar y\\actualizar HPWL};
+
+      \draw[flecha] (cuenta) -- node[above] {Sí} (tasa);
+      \draw[flecha] (tasa) -- (act);
+      \draw[flecha] (act) -- (parada);
+      \draw[flecha] (parada) -- node[above] {Sí} (final);
+      \draw[flecha] (cuenta) -- node[right] {No} (propone);
+      \draw[flecha] (propone) -- (valida);
+      \draw[flecha] (valida) -- node[above] {Sí} (delta);
+      \draw[flecha] (delta) -- (acepta);
+      \draw[flecha] (acepta) -- node[above] {Sí} (aplica);
+      % Retorno al conteo de propuestas
+      \draw[flecha] (valida.south) -- node[right, pos=0.4] {No} (3.0, -3.7) -- (-1.9, -3.7) |- (cuenta.west);
+      \draw[flecha] (acepta.south) -- node[right, pos=0.4] {No} (9.0, -3.7);
+      \draw[flecha] (aplica.south) -- (12.0, -3.7);
+      \draw[AzulUCR, thick] (3.0, -3.7) -- (12.0, -3.7);
+      % Nueva temperatura
+      \draw[flecha] (parada.north) -- (9.0, 1.3) -- (0, 1.3) -- (cuenta.north);
+      \node[fill=white, inner sep=1pt] at (9.0, 1.0) {No};
+      \draw[flecha] (0, 2.0) -- (0, 1.3);
+      \node[anchor=south] at (0, 2.0) {Inicio de una temperatura $T$};
+  \end{tikzpicture}
+\end{frame}

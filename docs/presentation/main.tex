@@ -1,0 +1,45 @@
+% =============================================================================
+% main.tex
+% =============================================================================
+
+\documentclass{presentacion}
+
+\input{config.tex}
+
+% Referencias bibliográficas
+\addbibresource{references.bib}
+
+\university{IE0411 – Diseño VLSI}
+\faculty{Escuela de Ingeniería Eléctrica}
+\DTMsavedate{fecha}{2026-11-12} % YYYY-MM-DD
+
+\title{Algoritmo de Placement para FPGAs}
+\subtitle{Simulated Annealing con la estrategia de VPR}
+\date{\DTMusedate{fecha}}
+
+% Autores
+\addauthor{Daniel Sáenz Obando}
+\addauthor{Brandon Jiménez Campos}
+
+%%
+% Inicio del documento
+%%
+\begin{document}
+
+% Portada
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+% Contenido
+\input{content/1_problema}
+\input{content/2_algoritmo}
+\input{content/3_resultados}
+\input{content/4_conclusiones}
+
+% Referencias
+\begin{frame}[allowframebreaks]{Referencias}
+  \printbibliography[heading=none]
+\end{frame}
+
+\end{document}

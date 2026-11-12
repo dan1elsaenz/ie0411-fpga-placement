@@ -1,0 +1,17 @@
+% =============================================================================
+% 1_problema.tex
+% =============================================================================
+
+\subsection{Problema}
+
+\begin{frame}{Placement en FPGA}
+  \begin{itemize}
+    \item La FPGA es un grid de $168 \times 480$ sitios de tipo \texttt{CLB}, \texttt{RAM}, \texttt{DSP}, \texttt{IO} o \texttt{INVALID}, y cada celda solo puede ocupar un sitio de su tipo.
+    \item Objetivo: un placement legal con el menor HPWL posible, dentro de un tiempo máximo.
+    \item Estrategia: \textit{simulated annealing} con el esquema adaptativo de VPR \cite{betz1997vpr}.
+  \end{itemize}
+  \begin{recuadro}
+    \centering
+    $\displaystyle \mathrm{HPWL}_{\mathrm{total}} = \sum_{n \in N} \Bigl[\bigl(\max_{c \in n} x_c - \min_{c \in n} x_c\bigr) + \bigl(\max_{c \in n} y_c - \min_{c \in n} y_c\bigr)\Bigr]$
+  \end{recuadro}
+\end{frame}

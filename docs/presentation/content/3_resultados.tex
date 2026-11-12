@@ -1,0 +1,43 @@
+% =============================================================================
+% 3_resultados.tex
+% =============================================================================
+
+\subsection{Resultados}
+
+\begin{frame}{Resultados por benchmark}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Benchmark & Mejor HPWL & HPWL promedio & Variación & Tiempo CPU prom. (s) \\
+    \midrule
+    FPGA00 & $10188$  & $10356$  & $177$ ($1.71\%$)   & $119$ \\
+    FPGA01 & $338962$ & $346119$ & $6927$ ($2.00\%$)  & $223$ \\
+    FPGA02 & $700110$ & $713019$ & $14119$ ($1.98\%$) & $551$ \\
+    FPGA03 & $3030151$ & $3090477$ & $54336$ ($1.76\%$) & $3996$ \\
+    FPGA04 & $5289866$ & $5323201$ & $25514$ ($0.48\%$) & $5328$ \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Comparación con las metas}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Benchmark & Meta HPWL & Mejor HPWL & Mejor/meta & Máx. (s) & CPU prom. (s) & Prom./máx. \\
+    \midrule
+    FPGA00 & $52880$    & $10188$  & $19.3\%$ & $300$   & $119$ & $40\%$ \\
+    FPGA01 & $1453168$  & $338962$ & $23.3\%$ & $360$   & $223$ & $62\%$ \\
+    FPGA02 & $2716304$  & $700110$ & $25.8\%$ & $900$   & $551$ & $61\%$ \\
+    FPGA03 & $11528160$ & $3030151$ & $26.3\%$ & $9000$  & $3996$ & $44\%$ \\
+    FPGA04 & $21846668$ & $5289866$ & $24.2\%$ & $14400$ & $5328$ & $37\%$ \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  \begin{itemize}
+    \item El mejor HPWL queda entre el $19\%$ y el $26\%$ de la meta; el promedio, en menos del $27\%$.
+    \item El tiempo promedio es de entre el $37\%$ y el $62\%$ del máximo.
+  \end{itemize}
+\end{frame}

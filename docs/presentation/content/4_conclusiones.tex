@@ -1,0 +1,27 @@
+% =============================================================================
+% 4_conclusiones.tex
+% =============================================================================
+
+\subsection{Conclusiones}
+
+\begin{frame}{Fortalezas y limitaciones}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Fortalezas:}}
+      \begin{itemize}
+        \item Placement legal en todo momento.
+        \item Pocos parámetros: $T_0$, $\alpha$ y $R$ se adaptan durante la corrida.
+        \item Optimización a bajo nivel: vectores contiguos, HPWL incremental y paso por referencia.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{AzulUCR}{\textbf{Limitaciones:}}
+      \begin{itemize}
+        \item Tiempo en diseños grandes: $N^{4/3}$ movimientos por temperatura.
+        \item El esfuerzo depende del equipo de referencia y tiene solo cuatro rangos.
+        \item Las nets de alto grado no se optimizan.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
