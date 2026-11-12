@@ -96,6 +96,16 @@ public:
    */
   void swap(int a, int b);
 
+  /**
+   * @brief HPWL real del placement: suma del HPWL de todas las nets.
+   *
+   * Recorre todo el netlist sin ignorar ninguna net, así que sirve para medir
+   * el resultado final y para comprobar el costo incremental del annealing.
+   *
+   * @return El HPWL total.
+   */
+  long long hpwl() const;
+
 private:
   const Netlist *netlist_;    ///< Netlist asociado.
   const Grid *grid_;          ///< Grid asociado.

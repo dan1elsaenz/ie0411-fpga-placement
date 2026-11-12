@@ -24,7 +24,6 @@
 
 #include "annealer.hpp"
 #include "io.hpp"
-#include "metrics.hpp"
 #include "placement.hpp"
 
 int main(int argc, char **argv) {
@@ -37,7 +36,6 @@ int main(int argc, char **argv) {
   }
 
   AnnealOptions options;
-  options.verbose = true;
   if (argc > 5)
     options.seed = (unsigned)atoi(argv[5]);
   if (argc > 6)
@@ -57,8 +55,7 @@ int main(int argc, char **argv) {
 
     Placement placement(netlist,
                         grid); // Lanza error si el .pl inicial es ilegal
-    long long initial_hpwl =
-        total_hpwl(netlist, placement.all_x(), placement.all_y());
+    long long initial_hpwl = placement.hpwl();
     printf("Placement inicial: HPWL = %lld\n", initial_hpwl);
 
     // Algoritmo
@@ -66,8 +63,7 @@ int main(int argc, char **argv) {
     std::vector<int> y0 = placement.all_y();
     anneal(netlist, grid, placement, options);
 
-    long long final_hpwl =
-        total_hpwl(netlist, placement.all_x(), placement.all_y());
+    long long final_hpwl = placement.hpwl();
     printf("Placement final: HPWL = %lld\n", final_hpwl);
 
     // Escritura: si el annealing no mejoró, se escribe el placement inicial

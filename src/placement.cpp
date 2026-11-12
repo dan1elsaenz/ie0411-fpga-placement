@@ -60,3 +60,24 @@ void Placement::swap(int a, int b) {
   occupant_[grid_->site_index(x_[a], y_[a])] = a;
   occupant_[grid_->site_index(x_[b], y_[b])] = b;
 }
+
+long long Placement::hpwl() const {
+  long long total = 0;
+  for (int n = 0; n < netlist_->num_nets(); n++) {
+    const std::vector<int> &cells = netlist_->net_cells(n);
+    if (cells.size() < 2)
+      continue;
+
+    // Caja que encierra a las celdas de la net
+    int xmin = x_[cells[0]], xmax = xmin;
+    int ymin = y_[cells[0]], ymax = ymin;
+    for (size_t i = 1; i < cells.size(); i++) {
+      xmin = std::min(xmin, x_[cells[i]]);
+      xmax = std::max(xmax, x_[cells[i]]);
+      ymin = std::min(ymin, y_[cells[i]]);
+      ymax = std::max(ymax, y_[cells[i]]);
+    }
+    total += (long long)(xmax - xmin) + (ymax - ymin);
+  }
+  return total;
+}
