@@ -78,24 +78,10 @@ public:
    */
   void set_type(int x, int y, SiteType t) { types_[site_index(x, y)] = t; }
 
-  /** @brief Llena las listas de sitios por tipo que devuelve sites_of(). */
-  void build_site_lists();
-
-  /**
-   * @brief Sitios de un tipo dado.
-   * @param t Tipo de sitio.
-   * @return Índices de sitio de ese tipo, en orden ascendente.
-   */
-  const std::vector<int> &sites_of(SiteType t) const {
-    return sites_by_type_[t];
-  }
-
 private:
   int width_;                   ///< Ancho del grid.
   int height_;                  ///< Alto del grid.
   std::vector<SiteType> types_; ///< Tipo de cada sitio, por índice de sitio.
-  std::vector<int>
-      sites_by_type_[NUM_SITE_TYPES]; ///< Índices de sitio agrupados por tipo.
 };
 
 #endif

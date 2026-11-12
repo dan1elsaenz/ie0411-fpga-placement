@@ -102,9 +102,6 @@ Grid read_sitemap(const std::string &path) {
     grid.set_type(x, y, to_type(path, lineno, w[2]));
   }
 
-  // Con todos los tipos asignados, arma las listas de sitios por tipo
-  grid.build_site_lists();
-
   return grid;
 }
 
